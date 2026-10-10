@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision Platform — UX prototype</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1c2330; --muted: #667085; --line: #dfe3ea;
+    --accent: #2f5bd8; --accent-ink: #fff; --ok: #1a7f4b; --ok-bg: #e7f6ee;
+    --bad: #b42318; --bad-bg: #fdecea; --warn: #8a5a00; --warn-bg: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 880px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .brand { font-weight: 700; margin-right: auto; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  nav a { padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+  nav a.on { background: #e8eefc; color: var(--accent); font-weight: 600; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 16px 120px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 8px; }
+  p { margin: 8px 0; }
+  .uc { display: inline-block; font-size: .75rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .875rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin: 16px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .btn { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], textarea { font: inherit; width: 100%; padding: 9px 11px; border: 1px solid #b9c0cc; border-radius: 8px; background: #fff; color: var(--ink); }
+  textarea { min-height: 70px; resize: vertical; }
+  input.err, textarea.err { border-color: var(--bad); background: var(--bad-bg); }
+  .note { padding: 10px 12px; border-radius: 8px; margin: 12px 0; }
+  .note.ok { background: var(--ok-bg); color: var(--ok); }
+  .note.bad { background: var(--bad-bg); color: var(--bad); }
+  .note.warn { background: var(--warn-bg); color: var(--warn); }
+  .prompt { font-size: 1.25rem; font-weight: 600; margin: 8px 0 16px; }
+  .answer { padding: 10px 12px; border-left: 3px solid var(--accent); background: #f1f4fb; border-radius: 0 8px 8px 0; margin: 8px 0; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #eef0f4; color: var(--muted); white-space: nowrap; }
+  .tag.Learning { background: var(--warn-bg); color: var(--warn); }
+  .tag.Mastered { background: var(--ok-bg); color: var(--ok); }
+  .tag.bad { background: var(--bad-bg); color: var(--bad); }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  ul.plain > li:last-child { border-bottom: 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin: 8px 0; align-items: start; }
+  @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+  blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: .875rem; }
+  .progress { font-size: .875rem; color: var(--muted); }
+  #panel { position: fixed; right: 12px; bottom: 12px; width: min(340px, calc(100vw - 24px)); background: #1c2330; color: #f2f4f7; border-radius: 10px; font-size: .875rem; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  #panel summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
+  #panel .body { padding: 0 14px 14px; }
+  #panel label { font-weight: 400; margin: 6px 0; }
+  #panel button { background: #2b3445; border-color: #3d4759; color: #f2f4f7; padding: 5px 10px; }
+  #panel hr { border: 0; border-top: 1px solid #3d4759; margin: 10px 0; }
+  #panel .muted { color: #a3acbb; }
+</style>
+</head>
+<body>
+<header><div class="bar" id="bar"></div></header>
+<main id="app"></main>
+<details id="panel"></details>
+
+<script>
+/* Throwaway UX prototype for use_cases.md (UC1–UC3 + Add new item).
+   No backend: state lives in localStorage. Every value marked PLACEHOLDER
+   stands in for an open question in decisions.md and is not a decision. */
+
+const KEY = 'revision-prototype-v2';
+const MASTERY_DAYS = 21;                    // PLACEHOLDER: mastery threshold is undefined
+const Q_FROM_VERDICT = { true: 4, false: 2 };   // PLACEHOLDER: verdict → q mapping (flow A)
+const Q_FROM_RATING = { 1: 1, 2: 2, 3: 5 };     // PLACEHOLDER: 3-point self-rating → q (flow B)
+const RATINGS = { 1: 'I have no idea about the answer', 2: 'I understand it but cannot recall it yet', 3: 'I confidently recall the answer' };
+
+// MOCK content. Course codes other than the examples in D21 are invented, and the
+// "slides" and quotes are made up for the prototype — nothing here is from a real FUV course.
+const COURSES = {
+  CS201: { title: 'Data Structures & Algorithms', topics: [
+    { title: 'Arrays & linked lists', lecture: 2, items: [
+      { prompt: 'What is the time complexity of accessing an array element by index?', answer: 'O(1)', kw: ['o(1)'], slide: 5, quote: 'Array indexing takes constant time, O(1).' },
+      { prompt: 'What does each node of a singly linked list store?', answer: 'A value and a pointer to the next node', kw: ['value', 'next'], slide: 9, quote: 'Each node stores a value and a pointer to the next node.' },
+      { prompt: 'What is the time complexity of inserting at the head of a linked list?', answer: 'O(1)', kw: ['o(1)'], slide: 12, quote: 'Inserting at the head of a linked list is O(1).' } ] },
+    { title: 'Sorting', lecture: 5, items: [
+      { prompt: 'What is the worst-case time complexity of quicksort?', answer: 'O(n^2)', kw: ['n^2'], slide: 14, quote: 'In the worst case quicksort runs in O(n^2).' },
+      { prompt: 'Which sorting algorithm repeatedly merges sorted halves?', answer: 'Merge sort', kw: ['merge'], slide: 8, quote: 'Merge sort splits the array and merges the sorted halves.' },
+      { prompt: 'What does it mean for a sorting algorithm to be stable?', answer: 'Equal elements keep their original relative order', kw: ['equal', 'order'], slide: 18, quote: 'A stable sort keeps equal elements in their original relative order.' } ] } ] },
+  CS202: { title: 'Computer Organization', topics: [
+    { title: 'Number representation', lecture: 1, items: [
+      { prompt: 'How many bits are in one byte?', answer: '8', slide: 4, quote: 'One byte is 8 bits.' },
+      { prompt: 'Which representation is commonly used for signed integers?', answer: "Two's complement", kw: ['two', 'complement'], slide: 11, quote: "Signed integers are stored in two's complement." },
+      { prompt: 'What is binary 1010 in decimal?', answer: '10', slide: 7, quote: '1010 in binary equals 10 in decimal.' } ] },
+    { title: 'CPU & memory', lecture: 4, items: [
+      { prompt: 'What does the program counter hold?', answer: 'The address of the next instruction', kw: ['address', 'next', 'instruction'], slide: 6, quote: 'The program counter holds the address of the next instruction.' },
+      { prompt: 'What is the fastest level of the memory hierarchy?', answer: 'Registers', kw: ['register'], slide: 15, quote: 'Registers sit at the top of the memory hierarchy and are the fastest.' },
+      { prompt: 'What does ALU stand for?', answer: 'Arithmetic logic unit', kw: ['arithmetic', 'logic'], slide: 9, quote: 'The arithmetic logic unit (ALU) performs arithmetic and logical operations.' } ] } ] },
+  ECON101: { title: 'Principles of Economics 1', topics: [
+    { title: 'Supply & demand', lecture: 3, items: [
+      { prompt: 'What does the law of demand state?', answer: 'As price rises, quantity demanded falls', kw: ['price', 'quantity'], slide: 6, quote: 'Law of demand: as price rises, quantity demanded falls.' },
+      { prompt: 'What is the price called at which quantity supplied equals quantity demanded?', answer: 'Equilibrium price', kw: ['equilibrium'], slide: 13, quote: 'At the equilibrium price, quantity supplied equals quantity demanded.' },
+      { prompt: 'What is a shortage?', answer: 'Quantity demanded exceeds quantity supplied', kw: ['demand', 'exceed'], slide: 16, quote: 'A shortage occurs when quantity demanded exceeds quantity supplied.' } ] },
+    { title: 'Elasticity', lecture: 4, items: [
+      { prompt: 'What does price elasticity of demand measure?', answer: 'How responsive quantity demanded is to a change in price', kw: ['responsive', 'price'], slide: 3, quote: 'Price elasticity of demand measures how responsive quantity demanded is to a change in price.' },
+      { prompt: 'What is demand called when its elasticity is greater than 1?', answer: 'Elastic', slide: 7, quote: 'Demand is elastic when elasticity is greater than 1.' },
+      { prompt: 'What shape is a perfectly inelastic demand curve?', answer: 'Vertical', kw: ['vertical'], slide: 10, quote: 'A perfectly inelastic demand curve is vertical.' } ] } ] },
+  PSY101: { title: 'Introduction to Psychology', topics: [
+    { title: 'Learning', lecture: 6, items: [
+      { prompt: 'Who is associated with classical conditioning?', answer: 'Ivan Pavlov', kw: ['pavlov'], slide: 4, quote: 'Classical conditioning was first described by Ivan Pavlov.' },
+      { prompt: 'In operant conditioning, what increases the likelihood of a behaviour?', answer: 'Reinforcement', kw: ['reinforcement'], slide: 12, quote: 'Reinforcement increases the likelihood of a behaviour.' },
+      { prompt: 'What is learning by watching others called?', answer: 'Observational learning', kw: ['observational'], slide: 19, quote: 'Observational learning is learning by watching others.' } ] },
+    { title: 'Memory', lecture: 7, items: [
+      { prompt: 'What are the three stages of memory?', answer: 'Encoding, storage, retrieval', kw: ['encoding', 'storage', 'retrieval'], slide: 5, quote: 'Memory has three stages: encoding, storage and retrieval.' },
+      { prompt: 'About how many items does short-term memory hold?', answer: '7 plus or minus 2', kw: ['7'], slide: 9, quote: 'Short-term memory holds about 7 plus or minus 2 items.' },
+      { prompt: 'Which curve describes how memory fades over time?', answer: 'The forgetting curve', kw: ['forgetting'], slide: 14, quote: 'The forgetting curve describes how memory fades over time.' } ] } ] },
+};
+for (const [code, c] of Object.entries(COURSES))
+  c.topics.forEach((t, ti) => { t.id = `${code}-${ti}`; t.code = code; t.items.forEach((it, ii) => { it.id = `${t.id}-${ii}`; }); });
+const findTopic = id => Object.values(COURSES).flatMap(c => c.topics).find(t => t.id === id);
+
+// Public content (D20): needs no student ID or course code. Opt-in from the home page.
+const PUBLIC_SET = 'IELTS vocabulary';
+const SEED_VOCAB = [
+  ['ephemeral', 'lasting for a very short time'], ['ubiquitous', 'present everywhere'],
+  ['mitigate', 'make less severe'], ['meticulous', 'very careful and precise'],
+];
+const ACCOUNT = { name: 'Demo Learner', email: 'demo.learner@example.com' };
+
+/* ---------- state ---------- */
+function freshState() {
+  return { user: null, dayOffset: 0, flow: 'A', threshold: 0.8, failSignIn: false, nextId: 1,
+    enrolments: [], seenTopics: {}, reports: [],
+    items: [] };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || freshState(); } catch { S = freshState(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const ui = { chooser: false, signInMsg: '', join: null, add: null, pairs: null, pairsErr: '', compare: null, flash: '', keepFlash: false };
+let session = null;
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) + S.dayOffset;
+const fmt = day => new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const inDays = n => n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+const isDue = it => !it.sched || it.sched.due <= today();
+const status = it => !it.sched ? 'Unattempted' : it.sched.interval >= MASTERY_DAYS ? 'Mastered' : 'Learning';
+const cite = t => s => `From Lecture ${t.lecture}, slide ${s.slide}`;
+
+/* ---------- SM-2 (feasibility_report.md §4.2) ---------- */
+function sm2(sched, q, day) {
+  let { ef, reps, interval } = sched || { ef: 2.5, reps: 0, interval: 0 };
+  ef = Math.max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
+  if (q < 3) { reps = 0; interval = 1; }
+  else { reps += 1; interval = reps === 1 ? 1 : reps === 2 ? 6 : Math.round(interval * ef); }
+  return { ef, reps, interval, due: day + interval };
+}
+
+/* ---------- grading: Levenshtein + token sort ratio, keyword check ---------- */
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9^()' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+function lev(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const ratio = (a, b) => (!a.length && !b.length) ? 1 : 1 - lev(a, b) / Math.max(a.length, b.length);
+const sortTokens = s => s.split(' ').sort().join(' ');
+function grade(item, typed) {
+  const a = norm(typed), b = norm(item.answer);
+  if (!a) return 0;
+  let score = Math.max(ratio(a, b), ratio(sortTokens(a), sortTokens(b)));
+  if (item.kw?.length) score = Math.max(score, item.kw.filter(k => a.includes(k)).length / item.kw.length);
+  return score;
+}
+
+/* ---------- UC3 coverage: PLACEHOLDER for embedding similarity (D7) ---------- */
+const STOP = new Set('a an the is are was of to in on at for and or what which who how does do it its be by as with that this one each called about'.split(' '));
+const words = s => new Set(norm(s).replace(/[()']/g, ' ').split(' ').filter(w => w.length > 1 && !STOP.has(w)));
+function covers(own, slide) {
+  const target = words(slide.prompt + ' ' + slide.answer), mine = words(own.prompt + ' ' + own.answer);
+  let hit = 0; target.forEach(w => { if (mine.has(w)) hit++; });
+  return target.size > 0 && hit / target.size >= 0.5;
+}
+
+/* ---------- routing ---------- */
+const route = () => (location.hash.slice(2) || 'home').split('/');
+const go = path => { if (location.hash === '#/' + path) render(); else location.hash = '#/' + path; };
+// A flash message set just before navigating survives that one navigation.
+const goWithFlash = (path, msg) => { ui.flash = msg; ui.keepFlash = true; save(); location.hash = '#/' + path; };
+window.addEventListener('hashchange', () => {
+  if (ui.keepFlash) ui.keepFlash = false; else ui.flash = '';
+  Object.assign(ui, { join: null, add: null, pairs: null, pairsErr: '', compare: null });
+  session = null; render();
+});
+
+/* ---------- views ---------- */
+function viewSignIn() {
+  return `<div class="card" style="max-width:420px;margin:48px auto;text-align:center">
+    <span class="uc">Authenticate · included by every use case</span>
+    <h1>Revision Platform</h1>
+    <p class="muted">Exam revision for your FUV courses: write your own questions, see what the slides cover that you missed, and review on a schedule. Any Google account works.</p>
+    ${ui.signInMsg ? `<div class="note bad" role="alert">${esc(ui.signInMsg)}</div>` : ''}
+    ${ui.chooser ? `
+      <p><strong>Choose an account</strong> <span class="muted small">(mock of the Google screen)</span></p>
+      <p><button class="primary" data-act="pick-account">${esc(ACCOUNT.name)} · ${esc(ACCOUNT.email)}</button></p>
+      <p><button data-act="cancel-signin">Cancel</button></p>`
+    : `<p><button class="primary" data-act="open-chooser">Continue with Google</button></p>`}
+  </div>`;
+}
+
+function viewHome() {
+  const due = S.items.filter(isDue).length;
+  const rows = S.items.map(it => `<tr>
+      <td>${esc(it.prompt)} ${it.reported ? '<span class="tag bad">Reported</span>' : ''}</td><td>${esc(it.answer)}</td>
+      <td>${esc(it.set)}</td><td><span class="tag ${status(it)}">${status(it)}</span></td>
+      <td>${it.sched ? fmt(it.sched.due) : '—'}</td></tr>`).join('');
+  const courses = S.enrolments.map(e => { const c = COURSES[e.code], mine = S.items.filter(it => it.topicId?.startsWith(e.code + '-'));
+    return `<div class="card row" style="justify-content:space-between">
+      <div><a href="#/course/${e.code}"><strong>${e.code} · ${esc(c.title)}</strong></a><br>
+        <span class="muted small">${c.topics.filter(t => S.seenTopics[t.id]).length} of ${c.topics.length} topics opened · ${mine.length} item${mine.length === 1 ? '' : 's'} in your review set · ${mine.filter(isDue).length} due</span></div>
+      <a class="btn" href="#/course/${e.code}">Open course</a></div>`; }).join('');
+  const hasPublic = S.items.some(it => it.set === PUBLIC_SET);
+  return `<h1>Hello, ${esc(S.user.name)}</h1>
+    <p class="muted">Today is ${fmt(today())}.</p>
+    ${ui.flash ? `<div class="note ok" role="status">${esc(ui.flash)}</div>` : ''}
+    ${S.items.length ? `<div class="card row" style="justify-content:space-between">
+      <div><strong>${due} item${due === 1 ? '' : 's'} due today</strong><br><span class="muted small">${S.items.length} item${S.items.length === 1 ? '' : 's'} in your review set</span></div>
+      <a class="btn ${due ? 'primary' : ''}" href="#/review">Start review</a></div>` : ''}
+    <h2>My FUV courses</h2>
+    ${courses || `<div class="card"><p><strong>Start with a course you are taking.</strong></p>
+      <p class="muted">Join it with your student ID and its course code. For each topic you first write your own questions, then see which points from the lecture slides you missed.</p>
+      <p><a class="btn primary" href="#/join">Join FUV course</a></p></div>`}
+    ${courses ? '<p><a href="#/join">Join another FUV course</a></p>' : ''}
+    <h2>My review set</h2>
+    ${rows ? `<div class="card tablewrap" style="padding:8px"><table><thead><tr><th>Question</th><th>Answer</th><th>From</th><th>Status</th><th>Next review</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<p class="muted">Empty. Items you write for a topic, and slide-based questions you add, appear here.</p>'}
+    <p><a href="#/add">Add your own item</a></p>
+    <h2>Public sets</h2>
+    <div class="card row" style="justify-content:space-between">
+      <div><strong>${PUBLIC_SET}</strong><br><span class="muted small">${SEED_VOCAB.length} words · open to everyone, no course code needed</span></div>
+      <button data-act="add-public" ${hasPublic ? 'disabled' : ''}>${hasPublic ? 'In my review set' : 'Add to my review set'}</button></div>`;
+}
+
+function startSession() {
+  session = { flow: S.flow, ids: S.items.filter(isDue).map(it => it.id), i: 0, results: [], typed: '', score: 0, prev: null, reporting: false, reportDone: false };
+  session.phase = session.flow === 'A' ? 'recall' : 'study';
+}
+function viewReview() {
+  if (!session) startSession();
+  const s = session, head = `<span class="uc">UC1 · Review due items · flow ${s.flow}</span>`;
+  if (!s.ids.length) {                                   // 3a
+    const next = S.items.filter(it => it.sched).map(it => it.sched.due).sort((a, b) => a - b)[0];
+    return `${head}<h1>Nothing is due</h1><div class="card">
+      <p>${S.items.length ? `Your next item is due on <strong>${fmt(next)}</strong> (${inDays(next - today())}).` : 'Your set is empty. Add an item to start reviewing.'}</p>
+      <p><a class="btn" href="#/home">Back to home</a> ${S.items.length ? '' : '<a class="btn primary" href="#/add">Add new item</a>'}</p></div>`;
+  }
+  if (s.i >= s.ids.length) return viewSummary(head);
+  const it = S.items.find(x => x.id === s.ids[s.i]);
+  const top = `${head}<div class="row" style="justify-content:space-between"><span class="progress">Item ${s.i + 1} of ${s.ids.length} · ${esc(it.set)}</span>
+      <button class="link small" data-act="leave">Leave session</button></div>`;
+  const source = it.cite ? `<p class="muted small">${esc(it.cite)}</p>` : '';
+  const answerForm = `<form data-form="answer"><label for="ans">Your answer</label>
+      <input type="text" id="ans" autocomplete="off" autofocus>
+      <p><button class="primary">Submit</button></p></form>`;
+  const report = s.reportDone ? `<div class="note warn" role="status">Report recorded. What happens to a reported item is not decided yet (D12).</div>`
+    : s.reporting ? `<form data-form="report"><label for="rep">What is wrong with this item? <span class="muted">(optional)</span></label>
+        <textarea id="rep"></textarea><p class="row"><button>Send report</button><button type="button" class="link" data-act="report-close">Cancel</button></p></form>`
+    : `<button class="link small" data-act="report-open">Report this item as wrong</button>`;
+  const typed = `<p class="small muted">You typed</p><div class="answer" style="border-color:var(--line)">${esc(s.typed) || '<em>(nothing)</em>'}</div>`;
+  const target = `<p class="small muted">Target answer</p><div class="answer">${esc(it.answer)}</div>`;
+  const nextBtn = `<button class="primary" data-act="next" autofocus>${s.i + 1 < s.ids.length ? 'Next item' : 'Finish session'}</button>`;
+  const dueLine = () => `<p>Next review: <strong>${fmt(it.sched.due)}</strong> (${inDays(it.sched.interval)}).</p>`;
+  let body = '';
+  if (s.phase === 'study')
+    body = `<p class="small muted">Study</p><div class="prompt">${esc(it.prompt)}</div>${target}${source}
+      <p><button class="primary" data-act="ready" autofocus>Ready to recall</button></p>`;
+  else if (s.phase === 'recall')
+    body = `<div class="prompt">${esc(it.prompt)}</div>${answerForm}`;
+  else if (s.phase === 'verdict') {                       // flow A
+    const r = s.results.at(-1);
+    body = `<div class="prompt">${esc(it.prompt)}</div>
+      <div class="note ${r.correct ? 'ok' : 'bad'}" role="status"><strong>${r.correct ? 'Correct' : 'Not quite'}</strong>${r.overridden ? ' — marked correct by you' : ` · ${Math.round(s.score * 100)}% match`}</div>
+      ${typed}${target}${source}${dueLine()}
+      <p class="row">${nextBtn}${r.correct ? '' : '<button data-act="override">I was right</button>'}</p>${report}`;
+  } else if (s.phase === 'grade')                         // flow B
+    body = `<div class="prompt">${esc(it.prompt)}</div>
+      <div class="note warn" role="status">Similarity: <strong>${Math.round(s.score * 100)}%</strong> <span class="small">(advice only — your rating sets the schedule)</span></div>
+      ${typed}${target}${source}
+      <p><strong>How well did you recall it?</strong></p>
+      ${[1, 2, 3].map(n => `<p><button data-act="rate" data-n="${n}" style="width:100%;text-align:left"><strong>${n}</strong> · ${RATINGS[n]}</button></p>`).join('')}${report}`;
+  else if (s.phase === 'rated')
+    body = `<div class="prompt">${esc(it.prompt)}</div><p>You rated: <strong>${s.results.at(-1).rating}</strong> · ${RATINGS[s.results.at(-1).rating]}</p>${dueLine()}<p>${nextBtn}</p>${report}`;
+  return `${top}<div class="card">${body}</div>`;
+}
+function viewSummary(head) {
+  const r = session.results;
+  const line = session.flow === 'A'
+    ? `${r.filter(x => x.correct).length} correct, ${r.filter(x => !x.correct).length} to review again${r.some(x => x.overridden) ? ` (${r.filter(x => x.overridden).length} marked correct by you)` : ''}.`
+    : [3, 2, 1].map(n => `${r.filter(x => x.rating === n).length} rated ${n}`).join(', ') + '.';
+  const rows = r.map(x => { const it = S.items.find(i => i.id === x.id);
+    return `<tr><td>${esc(it.prompt)}</td><td>${session.flow === 'A' ? (x.correct ? 'Correct' : 'Not quite') : 'Rated ' + x.rating}</td><td>${fmt(it.sched.due)}</td></tr>`; }).join('');
+  return `${head}<h1>Session complete</h1><div class="card"><p><strong>${r.length} item${r.length === 1 ? '' : 's'} reviewed.</strong> ${line}</p>
+    <div class="tablewrap"><table><thead><tr><th>Item</th><th>Result</th><th>Next review</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p><a class="btn primary" href="#/home">Back to home</a></p></div>`;
+}
+
+function viewAdd() {
+  const f = ui.add || { q: '', a: '', topicId: '', err: {} };
+  const opts = S.enrolments.flatMap(e => COURSES[e.code].topics).map(t =>
+    `<option value="${t.id}" ${f.topicId === t.id ? 'selected' : ''}>${t.code} · ${esc(t.title)}</option>`).join('');
+  return `<span class="uc">Add new item</span><h1>Add new item</h1>
+    ${ui.flash ? `<div class="note ok" role="status">${esc(ui.flash)}</div>` : ''}
+    <div class="card"><form data-form="add">
+      <label for="q">Question or term</label><input type="text" id="q" class="${f.err.q ? 'err' : ''}" value="${esc(f.q)}" autocomplete="off" autofocus>
+      ${f.err.q ? '<p class="small" style="color:var(--bad)">Enter the question or term.</p>' : ''}
+      <label for="a">Short answer</label><input type="text" id="a" class="${f.err.a ? 'err' : ''}" value="${esc(f.a)}" autocomplete="off">
+      ${f.err.a ? '<p class="small" style="color:var(--bad)">Enter the answer.</p>' : ''}
+      <label for="where">Save to</label>
+      <select id="where" style="font:inherit;padding:9px 11px;border:1px solid #b9c0cc;border-radius:8px;width:100%;background:#fff">
+        <option value="">My own items (no course)</option>${opts}</select>
+      ${opts ? '' : '<p class="muted small">Join a course to file items under its topics.</p>'}
+      <p class="row"><button class="primary">Save item</button><a href="#/home">Back to home</a></p>
+    </form></div>
+    <p class="muted small">The item is saved to your review set and is due for its first review straight away.</p>`;
+}
+
+function viewJoin() {
+  const f = ui.join || { sid: '', code: '', err: '' };
+  return `<span class="uc">UC2 · Join FUV course</span><h1>Join FUV course</h1>
+    <div class="card"><form data-form="join">
+      ${f.err ? `<div class="note bad" role="alert">${esc(f.err)}</div>` : ''}
+      <label for="sid">Student ID</label><input type="text" id="sid" value="${esc(f.sid)}" autocomplete="off" autofocus>
+      <p class="muted small">Not checked, and never shown to other learners.</p>
+      <label for="code">Course code</label><input type="text" id="code" class="${f.err && f.badCode ? 'err' : ''}" value="${esc(f.code)}" placeholder="e.g. CS201" autocomplete="off">
+      <p class="row"><button class="primary">Join course</button><a href="#/home">Cancel</a></p>
+    </form></div>
+    <p class="muted small">Prototype courses: ${Object.keys(COURSES).join(', ')}.</p>`;
+}
+
+function viewCourse(code) {
+  const c = COURSES[code];
+  if (!c || !S.enrolments.some(e => e.code === code)) return `<h1>Course not found</h1><p><a href="#/join">Join FUV course</a></p>`;
+  return `<span class="uc">UC2 · step 7 — course topics</span><h1>${code} · ${esc(c.title)}</h1>
+    ${ui.flash ? `<div class="note ok" role="status">${esc(ui.flash)}</div>` : ''}
+    <div class="card"><ul class="plain">${c.topics.map(t => `<li class="row" style="justify-content:space-between">
+      <a href="#/topic/${t.id}">${esc(t.title)}</a><span class="tag">${S.seenTopics[t.id] ? 'Slide items visible' : 'Not opened yet'}</span></li>`).join('')}</ul></div>
+    <p><a href="#/home">Back to home</a></p>`;
+}
+
+function viewTopic(id) {
+  const t = findTopic(id);
+  if (!t || !S.enrolments.some(e => e.code === t.code)) return `<h1>Topic not found</h1><p><a href="#/home">Back to home</a></p>`;
+  const title = `<h1>${esc(t.title)}</h1><p class="muted">${t.code} · ${esc(COURSES[t.code].title)} · Lecture ${t.lecture}</p>`;
+  const back = `<p><a href="#/course/${t.code}">Back to ${t.code}</a></p>`;
+  if (!S.seenTopics[id]) {
+    ui.pairs ||= [{ q: '', a: '' }, { q: '', a: '' }];
+    return `<span class="uc">UC3 · Write own Q&amp;A for a topic</span>${title}
+      <div class="card"><p><strong>Before you see the slide-based questions, write your own.</strong></p>
+        <p class="muted">What would you expect to be asked on this topic? Write short questions and answers from memory. Afterwards you will see which points from the slides you missed.</p>
+        ${ui.pairs.some(p => p.bad) ? '<div class="note bad" role="alert">Some pairs are missing a question or an answer. Complete or remove them.</div>' : ''}
+        ${ui.pairsErr ? `<div class="note bad" role="alert">${esc(ui.pairsErr)}</div>` : ''}
+        <form data-form="pairs">
+          ${ui.pairs.map((p, i) => `<div class="pair">
+            <input type="text" aria-label="Question ${i + 1}" placeholder="Question ${i + 1}" data-pair="${i}" data-k="q" class="${p.bad && !p.q.trim() ? 'err' : ''}" value="${esc(p.q)}" autocomplete="off">
+            <input type="text" aria-label="Answer ${i + 1}" placeholder="Answer ${i + 1}" data-pair="${i}" data-k="a" class="${p.bad && !p.a.trim() ? 'err' : ''}" value="${esc(p.a)}" autocomplete="off">
+            <button type="button" data-act="pair-del" data-i="${i}" aria-label="Remove pair ${i + 1}">Remove</button></div>`).join('')}
+          <p><button type="button" data-act="pair-add">Add another pair</button></p>
+          <p class="row"><button class="primary">Submit my Q&amp;A</button>
+            <button type="button" class="link" data-act="skip-write">Skip — show me the slide-based questions</button></p>
+        </form></div>${back}`;
+  }
+  const mine = S.items.filter(it => it.topicId === id && it.origin === 'own');
+  const added = new Set(S.items.filter(it => it.slideId).map(it => it.slideId));
+  const li = s => `<li><strong>${esc(s.prompt)}</strong><br>${esc(s.answer)}
+      <br><span class="small muted">${cite(t)(s)}</span><blockquote>“${esc(s.quote)}”</blockquote>
+      <p><button data-act="add-slide" data-id="${s.id}" ${added.has(s.id) ? 'disabled' : ''}>${added.has(s.id) ? 'In my review set' : 'Add to my review set'}</button></p></li>`;
+  let cmp = '';
+  if (ui.compare?.topicId === id) {
+    const missed = t.items.filter(s => ui.compare.missed.includes(s.id));
+    cmp = `<div class="note ok" role="status">${ui.compare.saved} of your own item${ui.compare.saved === 1 ? '' : 's'} saved to your personal set.</div>` +
+      (missed.length ? `<h2>Points from the slides you did not cover (${missed.length} of ${t.items.length})</h2><div class="card"><ul class="plain">${missed.map(li).join('')}</ul></div>`
+        : `<div class="note ok" role="status"><strong>Nothing missed.</strong> Your items cover every point from the slides for this topic.</div>`);
+  }
+  return `<span class="uc">UC3 · slide-based Q&amp;A</span>${title}${cmp}
+    <h2>All slide-based questions for this topic</h2><div class="card"><ul class="plain">${t.items.map(li).join('')}</ul></div>
+    <h2>My own items for this topic</h2>
+    ${mine.length ? `<div class="card"><ul class="plain">${mine.map(it => `<li><strong>${esc(it.prompt)}</strong><br>${esc(it.answer)}</li>`).join('')}</ul></div>` : '<p class="muted">None.</p>'}
+    ${back}`;
+}
+
+function viewPanel() {
+  return `<summary>Test panel</summary><div class="body">
+    <p class="muted">For testers only — not part of the product.</p>
+    <p>Simulated today: <strong>${fmt(today())}</strong></p>
+    <p class="row"><button data-act="day" data-n="1">+1 day</button><button data-act="day" data-n="7">+7 days</button></p><hr>
+    <p><strong>UC1 review flow</strong></p>
+    <label><input type="radio" name="flow" value="A" ${S.flow === 'A' ? 'checked' : ''}> A · type → system verdict → "I was right" <span class="muted">(use_cases.md)</span></label>
+    <label><input type="radio" name="flow" value="B" ${S.flow === 'B' ? 'checked' : ''}> B · study → recall → self-rate 1–3 <span class="muted">(sequence diagram)</span></label>
+    <p class="muted">Applies from the next session.</p><hr>
+    <label>Flow A pass mark: <strong>${Math.round(S.threshold * 100)}%</strong><br><input type="range" name="threshold" min="50" max="100" step="5" value="${S.threshold * 100}" style="width:100%"></label>
+    <label><input type="checkbox" name="failSignIn" ${S.failSignIn ? 'checked' : ''}> Make the next sign-in fail</label><hr>
+    <p class="muted">Placeholders, not decisions: pass mark, verdict/rating → SM-2 score, Mastered at ${MASTERY_DAYS} days, slide content and course codes.</p>
+    <p class="row"><button data-act="signout">Sign out</button><button data-act="reset">Reset all data</button></p></div>`;
+}
+
+function render() {
+  const [page, arg] = route();
+  document.getElementById('bar').innerHTML = `<span class="brand">Revision Platform <span class="tag">prototype</span></span>` + (S.user ? `<nav>
+      ${[['home', 'Home'], ['review', 'Review'], ['add', 'Add item'], ['join', 'Join FUV course']].map(([p, l]) => `<a href="#/${p}" class="${page === p ? 'on' : ''}">${l}</a>`).join('')}
+    </nav><button class="link small" data-act="signout">Sign out</button>` : '');
+  const views = { home: viewHome, review: viewReview, add: viewAdd, join: viewJoin, course: () => viewCourse(arg), topic: () => viewTopic(arg) };
+  document.getElementById('app').innerHTML = S.user ? (views[page] || viewHome)() : viewSignIn();
+  const panel = document.getElementById('panel'); panel.innerHTML = viewPanel();
+  (document.querySelector('#rep') || document.querySelector('#app [autofocus]'))?.focus();
+}
+
+/* ---------- actions ---------- */
+function applyReview(it, q, score) { it.sched = sm2(it.sched, q, today()); it.log.push({ day: today(), q, score }); }
+function currentItem() { return S.items.find(x => x.id === session.ids[session.i]); }
+
+const actions = {
+  'open-chooser'() { ui.chooser = true; ui.signInMsg = ''; },
+  'cancel-signin'() { ui.chooser = false; ui.signInMsg = 'Sign-in was cancelled. Sign in to continue.'; },
+  'pick-account'() {
+    ui.chooser = false;
+    if (S.failSignIn) { S.failSignIn = false; ui.signInMsg = 'Sign-in failed. Please try again.'; }
+    else { S.user = ACCOUNT; ui.signInMsg = ''; }
+  },
+  signout() { S.user = null; session = null; },
+  reset() { if (confirm('Erase all prototype data and start again?')) { S = freshState(); session = null; Object.assign(ui, { join: null, add: null, pairs: null, compare: null, flash: '' }); go('home'); } },
+  day(el) { S.dayOffset += +el.dataset.n; session = null; },
+  leave() { goWithFlash('home', 'Session left. Items you answered keep their new schedule; the rest are still due.'); return false; },
+  ready() { session.phase = 'recall'; },
+  override() {
+    const it = currentItem(), r = session.results.at(-1);
+    it.sched = session.prev; it.log.pop(); applyReview(it, Q_FROM_VERDICT[true], session.score);
+    r.correct = true; r.overridden = true;
+  },
+  rate(el) {
+    const n = +el.dataset.n, it = currentItem();
+    applyReview(it, Q_FROM_RATING[n], session.score);
+    session.results.push({ id: it.id, rating: n }); session.phase = 'rated';
+  },
+  next() { Object.assign(session, { i: session.i + 1, phase: session.flow === 'A' ? 'recall' : 'study', typed: '', reporting: false, reportDone: false }); },
+  'report-open'() { session.reporting = true; },
+  'report-close'() { session.reporting = false; },
+  'add-public'() {
+    SEED_VOCAB.forEach(([p, a]) => S.items.push({ id: 'i' + S.nextId++, prompt: p, answer: a, origin: 'public', set: PUBLIC_SET, sched: null, log: [] }));
+  },
+  'pair-add'() { ui.pairs.push({ q: '', a: '' }); },
+  'pair-del'(el) { ui.pairs.splice(+el.dataset.i, 1); if (!ui.pairs.length) ui.pairs.push({ q: '', a: '' }); },
+  'skip-write'() { S.seenTopics[route()[1]] = true; ui.pairs = null; ui.pairsErr = ''; },   // 3a: nothing saved, no penalty
+  'add-slide'(el) {
+    const t = findTopic(route()[1]), s = t.items.find(x => x.id === el.dataset.id);
+    S.items.push({ id: 'i' + S.nextId++, prompt: s.prompt, answer: s.answer, kw: s.kw, origin: 'slide', slideId: s.id, topicId: t.id,
+      set: `${t.code} · ${t.title}`, cite: cite(t)(s), sched: null, log: [] });
+  },
+};
+
+const forms = {
+  answer(f) {
+    const it = currentItem(); session.typed = f.querySelector('#ans').value; session.score = grade(it, session.typed);
+    if (session.flow === 'B') { session.phase = 'grade'; return; }
+    const correct = session.score >= S.threshold;
+    session.prev = it.sched; applyReview(it, Q_FROM_VERDICT[correct], session.score);
+    session.results.push({ id: it.id, correct }); session.phase = 'verdict';
+  },
+  report(f) {
+    const it = currentItem(); S.reports.push({ itemId: it.id, text: f.querySelector('#rep').value.trim(), day: today() });
+    it.reported = true; session.reporting = false; session.reportDone = true;
+  },
+  add(f) {
+    const q = f.querySelector('#q').value.trim(), a = f.querySelector('#a').value.trim(), topicId = f.querySelector('#where').value;
+    if (!q || !a) { ui.add = { q, a, topicId, err: { q: !q, a: !a } }; return; }
+    const t = topicId && findTopic(topicId);
+    S.items.push({ id: 'i' + S.nextId++, prompt: q, answer: a, origin: 'own', ...(t ? { topicId } : {}),
+      set: t ? `${t.code} · ${t.title}` : 'My own items', sched: null, log: [] });
+    ui.add = { q: '', a: '', topicId, err: {} }; ui.flash = `Saved “${q}”. Add another, or go back to review it.`;
+  },
+  join(f) {
+    const sid = f.querySelector('#sid').value.trim(), raw = f.querySelector('#code').value, code = raw.toUpperCase().replace(/\s+/g, '');
+    if (!sid || !code) { ui.join = { sid, code: raw, err: 'Enter both your student ID and the course code.' }; return; }
+    if (!COURSES[code]) { ui.join = { sid, code: raw, badCode: true, err: `No course has the code “${raw.trim()}”. Check the code and try again.` }; return; }   // 5a
+    const already = S.enrolments.some(e => e.code === code);                                                                                     // 5b
+    if (!already) S.enrolments.push({ code, studentId: sid });
+    goWithFlash('course/' + code, already ? 'You have already joined this course.' : `You joined ${code}.`);
+    return false;
+  },
+  pairs() {
+    const id = route()[1], t = findTopic(id);
+    ui.pairs = ui.pairs.filter(p => p.q.trim() || p.a.trim());
+    ui.pairs.forEach(p => { p.bad = !p.q.trim() || !p.a.trim(); });
+    ui.pairsErr = '';
+    if (!ui.pairs.length) { ui.pairs = [{ q: '', a: '' }]; ui.pairsErr = 'Write at least one question and answer, or skip this step.'; return; }
+    if (ui.pairs.some(p => p.bad)) return;                                                           // 5a
+    const own = ui.pairs.map(p => ({ id: 'i' + S.nextId++, prompt: p.q.trim(), answer: p.a.trim(), origin: 'own', topicId: id,
+      set: `${t.code} · ${t.title}`, sched: null, log: [] }));
+    S.items.push(...own); S.seenTopics[id] = true;
+    ui.compare = { topicId: id, saved: own.length, missed: t.items.filter(s => !own.some(o => covers(o, s))).map(s => s.id) };
+    ui.pairs = null;
+  },
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (actions[el.dataset.act](el) === false) return;
+  save(); render();
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (forms[e.target.dataset.form](e.target) === false) return;
+  save(); render();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.pair) ui.pairs[+t.dataset.pair][t.dataset.k] = t.value;
+  if (t.name === 'threshold') { S.threshold = t.value / 100; save(); t.previousElementSibling.previousElementSibling.textContent = t.value + '%'; }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.name === 'flow') { S.flow = t.value; save(); }
+  if (t.name === 'failSignIn') { S.failSignIn = t.checked; save(); }
+});
+
+render();
+</script>
+</body>
+</html>

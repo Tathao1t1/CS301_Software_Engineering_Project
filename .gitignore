@@ -1,0 +1,64 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+
+# Secrets and local config — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*-service-account*.json
+serviceAccountKey*.json
+gcloud-key*.json
+
+# Python (FastAPI backend)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node (React / Vite frontend)
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+playwright-report/
+test-results/
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Docker / local database
+docker-compose.override.yml
+pgdata/
+*.sql.gz
+*.dump
+
+# Course slides and extracted text — shared only with professor approval (D8), keep out of git
+slides/
+seed_data/raw/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Logs
+*.log

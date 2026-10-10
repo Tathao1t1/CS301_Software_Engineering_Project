@@ -104,3 +104,4 @@ Do not provision Cloud SQL before Sprint 3 — schema changes daily in early spr
 - `UML_diagram.md` — use case, sequence, data flow (level 0 and 1) and state diagrams
 - `diagrams/` — the SVG files embedded by `use_cases.md` and `UML_diagram.md`
 - `decisions.md` — design decisions log (D1…); overrides `feasibility_report.md` where they conflict
+- `prototype/index.html` — throwaway single-file UX prototype of the four use cases (no backend, mock data, state in `localStorage`); open it directly in a browser. Not the start of the real app; values marked `PLACEHOLDER` in it are not decisions
