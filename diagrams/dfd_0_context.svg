@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 250" width="1040" height="250" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<defs>
+  <marker id="solid" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M1,1 L11,5 L1,9 Z" fill="#222" stroke="#222" stroke-width="1"/>
+  </marker>
+</defs>
+<rect width="1040" height="250" fill="#fff"/>
+<line x1="160" y1="110" x2="468" y2="110" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="468" y1="140" x2="160" y2="140" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="622" y1="110" x2="880" y2="110" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="880" y1="140" x2="622" y2="140" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="314.0" y="54.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">sign-in request, new item,</text>
+<text x="314.0" y="72.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">student ID and course code,</text>
+<text x="314.0" y="90.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">own Q&amp;A, typed answer, self-rating</text>
+<text x="314.0" y="168.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">course topics, question and answer,</text>
+<text x="314.0" y="186.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">similarity grade, next due date,</text>
+<text x="314.0" y="204.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">slide-based Q&amp;A, missed points</text>
+<text x="751.0" y="98.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">sign-in request</text>
+<text x="751.0" y="162.0" text-anchor="middle" font-size="12.5" font-style="italic" fill="#222">ID token</text>
+<rect x="30" y="90" width="130" height="70" fill="#fafafa" stroke="#222" stroke-width="1.5"/><text x="95.0" y="130.0" text-anchor="middle" font-weight="bold" fill="#222">Learner</text>
+<rect x="880" y="90" width="130" height="70" fill="#fafafa" stroke="#222" stroke-width="1.5"/><text x="945.0" y="130.0" text-anchor="middle" font-weight="bold" fill="#222">Google Sign-In</text>
+<circle cx="545" cy="125" r="78" fill="#fff" stroke="#222" stroke-width="1.5"/><text x="545" y="71" text-anchor="middle" font-weight="bold" font-size="13" fill="#222">0</text>
+<text x="545" y="126" text-anchor="middle" fill="#222">Revision</text>
+<text x="545" y="144" text-anchor="middle" fill="#222">Platform</text>
+</svg>
