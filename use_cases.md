@@ -78,46 +78,47 @@ The written form of diagrams 1, 3 and 4 above (2. Add new item has no written de
 
 1. The learner opens the review session.
 2. The system authenticates the learner through Google Sign-In.
-3. The system shows the first due item's prompt, with the answer hidden.
+3. The system lists the due items, grouped by course topic or set; the learner starts with all of them or one group (D25). The system then shows the first item's prompt, with the answer hidden.
 4. The learner types an answer and submits it.
-5. The system grades the answer and shows the verdict next to the target answer.
-6. The system schedules the item's next review and shows the next due date.
-7. Steps 3–6 repeat until no due items remain.
-8. The system shows a summary of the session.
+5. The system grades the answer with the LLM grader and shows the verdict (Correct / Not quite) next to the target answer.
+6. If the verdict is Correct, the learner rates how hard it was to recall: Hard, Good or Easy.
+7. The system schedules the item's next review and shows the next due date.
+8. Steps 3–7 repeat until no due items remain.
+9. The system shows a summary of the session.
 
 **Extensions**
 
 - **2a. Sign-in fails or is cancelled.** The system shows the sign-in page again; no items are shown.
 - **3a. Nothing is due.** The system says so and shows when the next item becomes due. The use case ends.
-- **5a. The learner disagrees with a "wrong" verdict (Override verdict).** The learner presses "I was right". The system discards its own verdict, marks the answer correct, and continues at step 6 with the new verdict.
+- **5a. The learner disagrees with a "wrong" verdict (Override verdict).** The learner presses "I was right". The system discards its own verdict, marks the answer correct, and continues at step 6, where the learner rates recall difficulty.
 - **5b. The learner spots an error in the item (Report wrong items).** The learner reports the item, optionally saying what is wrong. The system records the report and continues at step 6. What happens to a reported item afterwards is still open (D12).
-- **7a. The learner leaves mid-session.** Items already answered keep their new schedule; the rest stay due.
+- **8a. The learner leaves mid-session.** Items already answered keep their new schedule; the rest stay due.
 
-## UC2. Join FUV course
+## UC2. Join university course
 
 | | |
 |---|---|
 | **Primary actor** | FUV Student |
 | **Secondary actor** | Google Sign-In |
 | **Goal** | Get access to an FUV course's topics and revision items. |
-| **Trigger** | The student chooses "Join FUV course". |
+| **Trigger** | The student chooses "Join university course". |
 | **Preconditions** | The student has a Google account. |
 | **Postconditions** | The course is attached to the student's account, and the student ID is stored with it. The student ID is never shown to other learners. |
 
 **Main success scenario**
 
-1. The student chooses "Join FUV course".
+1. The student chooses "Join university course".
 2. The system authenticates the student through Google Sign-In.
-3. The system asks for a student ID and a course code.
-4. The student enters both (e.g. course code `CS201`) and submits.
-5. The system finds the course that matches the code.
+3. The system asks for a university code, a student ID and a course code (D24).
+4. The student enters all three (e.g. `FUV`, their ID, `CS201`) and submits.
+5. The system finds the course that matches the university code and course code.
 6. The system attaches the course to the student's account.
 7. The system opens the course and shows its topics.
 
 **Extensions**
 
 - **2a. Sign-in fails or is cancelled.** The system shows the sign-in page again; the use case ends.
-- **5a. The code matches no course (Unknown course code & professor).** The system says no course has that code and keeps what the student typed. The student corrects the code and resubmits (back to step 4), or cancels.
+- **5a. The codes match no course (Unknown course code & professor).** The system says which code is unknown (the university, or the course at that university) and keeps what the student typed. The student corrects the code and resubmits (back to step 4), or cancels.
 - **5b. The student has already joined this course.** The system skips step 6 and opens the course.
 
 **Notes**

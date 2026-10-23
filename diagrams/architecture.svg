@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 730" width="1120" height="730" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<defs>
+  <marker id="solid" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M1,1 L11,5 L1,9 Z" fill="#222" stroke="#222" stroke-width="1"/>
+  </marker>
+</defs>
+<rect width="1120" height="730" fill="#fff"/>
+<rect x="40" y="30" width="720" height="125" rx="0" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="56" y="52" text-anchor="start" font-size="14" font-weight="bold" fill="#222">Presentation layer — React app in the learner’s browser (served by Firebase Hosting)</text>
+<rect x="60" y="66" width="160" height="74" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="140.0" y="88" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Review</text>
+<text x="140.0" y="108" text-anchor="middle" font-size="12" fill="#222">due list, recall, verdict,</text>
+<text x="140.0" y="124" text-anchor="middle" font-size="12" fill="#222">Hard / Good / Easy</text>
+<rect x="235" y="66" width="160" height="74" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="315.0" y="88" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Courses &amp; topics</text>
+<text x="315.0" y="108" text-anchor="middle" font-size="12" fill="#222">join course,</text>
+<text x="315.0" y="124" text-anchor="middle" font-size="12" fill="#222">add items</text>
+<rect x="410" y="66" width="160" height="74" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="490.0" y="88" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Write first</text>
+<text x="490.0" y="108" text-anchor="middle" font-size="12" fill="#222">own Q&amp;A, then</text>
+<text x="490.0" y="124" text-anchor="middle" font-size="12" fill="#222">missed slide points</text>
+<rect x="585" y="66" width="160" height="74" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="665.0" y="88" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Community pool</text>
+<text x="665.0" y="108" text-anchor="middle" font-size="12" fill="#222">shared items,</text>
+<text x="665.0" y="124" text-anchor="middle" font-size="12" fill="#222">ranked by gaps</text>
+<rect x="870" y="50" width="210" height="80" rx="6" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="975.0" y="72" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Firebase Authentication</text>
+<text x="975.0" y="92" text-anchor="middle" font-size="12" fill="#222">Google sign-in,</text>
+<text x="975.0" y="108" text-anchor="middle" font-size="12" fill="#222">issues ID tokens</text>
+<line x1="760" y1="78" x2="870" y2="78" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="815" y="70" text-anchor="middle" font-size="12" font-style="italic" fill="#222">sign in</text>
+<line x1="870" y1="108" x2="760" y2="108" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="815" y="125" text-anchor="middle" font-size="12" font-style="italic" fill="#222">ID token</text>
+<line x1="380" y1="155" x2="380" y2="205" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="372" y="178" text-anchor="end" font-size="12" font-style="italic" fill="#222">HTTPS + JSON (REST),</text>
+<text x="372" y="194" text-anchor="end" font-size="12" font-style="italic" fill="#222">ID token in header</text>
+<line x1="420" y1="205" x2="420" y2="155" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="428" y="186" text-anchor="start" font-size="12" font-style="italic" fill="#222">JSON responses</text>
+<rect x="40" y="205" width="720" height="330" rx="0" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="56" y="227" text-anchor="start" font-size="14" font-weight="bold" fill="#222">Backend (FastAPI on Cloud Run) — API, domain and infrastructure layers</text>
+<rect x="60" y="240" width="680" height="46" rx="4" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="76" y="260" text-anchor="start" font-size="13" font-weight="bold" fill="#222">API layer</text>
+<text x="76" y="277" text-anchor="start" font-size="12" fill="#222">REST routes · ID token check · request and response validation · OpenAPI spec for the front end</text>
+<rect x="60" y="318" width="160" height="84" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="140.0" y="340" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Courses &amp; Content</text>
+<text x="140.0" y="360" text-anchor="middle" font-size="12" fill="#222">universities, courses,</text>
+<text x="140.0" y="376" text-anchor="middle" font-size="12" fill="#222">topics, items, enrolment</text>
+<line x1="140" y1="286" x2="140" y2="318" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="140" y1="402" x2="140" y2="436" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<rect x="235" y="318" width="160" height="84" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="315.0" y="340" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Review Engine</text>
+<text x="315.0" y="360" text-anchor="middle" font-size="12" fill="#222">LLM grading,</text>
+<text x="315.0" y="376" text-anchor="middle" font-size="12" fill="#222">SM-2 scheduling</text>
+<line x1="315" y1="286" x2="315" y2="318" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="315" y1="402" x2="315" y2="436" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<rect x="410" y="318" width="160" height="84" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="490.0" y="340" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Community Pool</text>
+<text x="490.0" y="360" text-anchor="middle" font-size="12" fill="#222">give-to-get sharing,</text>
+<text x="490.0" y="376" text-anchor="middle" font-size="12" fill="#222">clustering, gap ranking</text>
+<line x1="490" y1="286" x2="490" y2="318" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<line x1="490" y1="402" x2="490" y2="436" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<rect x="585" y="318" width="160" height="84" rx="6" fill="#fff" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="665.0" y="340" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Question Generator</text>
+<text x="665.0" y="360" text-anchor="middle" font-size="12" fill="#222">slides → cited items</text>
+<text x="665.0" y="376" text-anchor="middle" font-size="12" fill="#222">(offline batch job)</text>
+<line x1="665" y1="402" x2="665" y2="436" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="740" y="312" text-anchor="end" font-size="12" font-weight="bold" fill="#222">Domain layer: four modules</text>
+<rect x="60" y="436" width="680" height="80" rx="4" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="76" y="456" text-anchor="start" font-size="13" font-weight="bold" fill="#222">Infrastructure layer</text>
+<text x="180" y="482" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#222">Repositories</text>
+<text x="180" y="499" text-anchor="middle" font-size="12" fill="#222">SQL queries</text>
+<text x="400" y="482" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#222">Storage client</text>
+<text x="400" y="499" text-anchor="middle" font-size="12" fill="#222">read slide files</text>
+<text x="620" y="482" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#222">Gemini client</text>
+<text x="620" y="499" text-anchor="middle" font-size="12" fill="#222">prompts, retries, timeouts</text>
+<text x="1080" y="670" text-anchor="end" font-size="14" font-weight="bold" fill="#222">Data stores and external services</text>
+<path d="M60,625 V705 A130.0,10 0 0 0 320,705 V625" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<ellipse cx="190.0" cy="625" rx="130.0" ry="10" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="190.0" y="657" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Cloud SQL — PostgreSQL</text>
+<text x="190.0" y="675" text-anchor="middle" font-size="12" fill="#222">+ pgvector: users, courses, items,</text>
+<text x="190.0" y="691" text-anchor="middle" font-size="12" fill="#222">schedules, review log, embeddings</text>
+<rect x="345" y="620" width="190" height="90" rx="6" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="440.0" y="642" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Cloud Storage</text>
+<text x="440.0" y="662" text-anchor="middle" font-size="12" fill="#222">course slides,</text>
+<text x="440.0" y="678" text-anchor="middle" font-size="12" fill="#222">seed data</text>
+<rect x="560" y="620" width="190" height="90" rx="6" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="655.0" y="642" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Secret Manager</text>
+<text x="655.0" y="662" text-anchor="middle" font-size="12" fill="#222">database password,</text>
+<text x="655.0" y="678" text-anchor="middle" font-size="12" fill="#222">API keys</text>
+<line x1="180" y1="516" x2="180" y2="615" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="188" y="570" text-anchor="start" font-size="12" font-style="italic" fill="#222">SQL</text>
+<line x1="400" y1="516" x2="400" y2="620" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="408" y="570" text-anchor="start" font-size="12" font-style="italic" fill="#222">read</text>
+<line x1="655" y1="620" x2="655" y2="535" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#solid)"/>
+<text x="663" y="570" text-anchor="start" font-size="12" font-style="italic" fill="#222">injected at deploy</text>
+<rect x="870" y="436" width="210" height="80" rx="6" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="975.0" y="458" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Vertex AI — Gemini</text>
+<text x="975.0" y="478" text-anchor="middle" font-size="12" fill="#222">grade answers, generate</text>
+<text x="975.0" y="494" text-anchor="middle" font-size="12" fill="#222">items, embeddings</text>
+<line x1="740" y1="476" x2="870" y2="476" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
+<text x="805" y="468" text-anchor="middle" font-size="12" font-style="italic" fill="#222">prompts</text>
+<line x1="740" y1="263" x2="975" y2="263" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4"/>
+<line x1="975" y1="263" x2="975" y2="130" stroke="#222" stroke-width="1.3" stroke-dasharray="6 4" marker-end="url(#solid)"/>
+<text x="983" y="210" text-anchor="start" font-size="12" font-style="italic" fill="#222">verify ID token</text>
+<text x="983" y="226" text-anchor="start" font-size="12" font-style="italic" fill="#222">(Google public keys)</text>
+</svg>

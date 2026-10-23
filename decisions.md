@@ -31,6 +31,9 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | D13 | **Write first, then compare:** per topic, learners are prompted to write their own Q&A before seeing slide-derived items, with a **skip** option. After writing, the app shows which slide-derived points their own items did not cover. | 2026-10-02 |
 | D14 | Skipping the write-first step **costs nothing** (for now). | 2026-10-02 |
 | D15 | **Short-answer items only** for now. No numeric-with-tolerance, multiple-choice, or image items. | 2026-10-02 |
+| D22 | **LLM grading decides correctness.** Each typed answer is graded by an LLM (Gemini) against the item's target answer, giving a verdict of **Correct** or **Not quite**. The learner can still override a "Not quite" verdict with "I was right". | 2026-10-14 |
+| D23 | **The learner rates recall difficulty, not correctness.** Only after a Correct verdict (including an override), the learner picks **Hard / Good / Easy**. A "Not quite" verdict needs no rating. SM-2 quality: Not quite → q = 2 (interval resets); Hard / Good / Easy → q = 3 / 4 / 5. Replaces the prototype's 3-point self-rating (flow B) and its fixed verdict → q mapping (flow A). | 2026-10-14 |
+| D25 | **Review starts with the due list.** Opening Review shows the items that are due, grouped by course topic or set, before any question. The learner can review everything due or one group. | 2026-10-14 |
 
 ## Scope & schedule
 
@@ -38,6 +41,7 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 |---|---|---|
 | D16 | Demo courses (4): **Data Structures & Algorithms, Computer Organization, Principles of Economics 1, Introduction to Psychology.** | 2026-10-02 |
 | D17 | Pilot with real students **this semester, before final exams**. | 2026-10-02 |
+| D26 | **Pilot capped at 50 learners; Gemini stays the grader.** The pilot is limited to about 50 learners to keep LLM cost predictable. Grading and question generation stay on Gemini (D22): the Gemini API free tier during development with test data only, Vertex AI on the faculty credits once real students join. Estimated LLM cost for the pilot: about $5–20 a month for grading (up to about $50 in a heavy exam month on a Flash model at 2027 prices) and under $10 one-time to generate the four demo courses. | 2026-10-21 |
 
 ## Tech stack
 
@@ -52,13 +56,14 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | D19 | **Open sign-in:** any Google account via Firebase Authentication. The `@fulbright.edu.vn` domain lock is removed (professor's advice; reduces workload and opens the app to IELTS learners). No custom passwords. Personal review state is keyed by the Firebase user ID. | 2026-10-04 |
 | D20 | **FUV course access = student ID + course code.** To enter an FUV course a learner enters their student ID (self-declared, not verified) and that course's code. Public content (e.g. IELTS) needs neither. | 2026-10-04 |
 | D21 | **Course code = the ordinary catalogue code** (e.g. `CS201`, `ECON101`), not a secret. It identifies the course; it does not restrict access. FUV course access is therefore on an honour basis. | 2026-10-04 |
+| D24 | **Join university course** (replaces "Join FUV course"; extends D20). A learner enters a **university code** (e.g. `FUV` for Fulbright University Vietnam), their student ID and the course code. A course is identified by university code + course code, since catalogue codes can repeat across universities. FUV is the only university in the pilot. | 2026-10-14 |
 
 ## Open questions
 
 - **"Ground the wrong items" (D12):** does a reported item get hidden from everyone, flagged with a warning, or hidden only after N reports? Who un-grounds it?
 - **Pilot timing (D17):** spaced repetition needs weeks to show anything; a pilot only just before finals leaves no time to iterate or measure. Target start week?
 - **Gap-analysis ownership:** proposed — Review Engine (Member 2) computes coverage over opaque groups of item IDs; Member 1 owns syllabus → concepts and item ↔ concept links. Not yet confirmed.
-- **SM-2 rating scale** (1–5 in report vs 0–5 in SM-2) and verdict → q mapping.
+- **LLM grading details (D22):** what the grader sees (target answer only, or also the slide quote), how strict it is on partial answers, a fallback when Gemini is slow or unavailable, and whether exact or near-exact matches skip the LLM (`rapidfuzz`) to save cost and latency.
 - **Named vs counted** revising presence (D3).
 - **Private items** under all-or-nothing sharing — allowed or not?
 - **Turning sharing off** — what happens to own items in the pool and to others' forks.

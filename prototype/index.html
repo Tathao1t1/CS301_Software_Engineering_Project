@@ -71,15 +71,24 @@
 <details id="panel"></details>
 
 <script>
-/* Throwaway UX prototype for use_cases.md (UC1–UC3 + Add new item).
-   No backend: state lives in localStorage. Every value marked PLACEHOLDER
-   stands in for an open question in decisions.md and is not a decision. */
+/* Throwaway UX prototype for use_cases.md (UC1–UC3 + Add new item) and the
+   community pool (decisions.md D1–D8, D11). No backend: state lives in localStorage.
+   Every value marked PLACEHOLDER stands in for an open question in decisions.md
+   and is not a decision. */
 
-const KEY = 'revision-prototype-v2';
+const KEY = 'revision-prototype-v4';
 const MASTERY_DAYS = 21;                    // PLACEHOLDER: mastery threshold is undefined
-const Q_FROM_VERDICT = { true: 4, false: 2 };   // PLACEHOLDER: verdict → q mapping (flow A)
-const Q_FROM_RATING = { 1: 1, 2: 2, 3: 5 };     // PLACEHOLDER: 3-point self-rating → q (flow B)
-const RATINGS = { 1: 'I have no idea about the answer', 2: 'I understand it but cannot recall it yet', 3: 'I confidently recall the answer' };
+// D23: the grader decides correctness; after a Correct verdict the learner rates recall difficulty.
+const Q_NOT_QUITE = 2;
+const EFFORTS = [
+  { k: 'hard', label: 'Hard', hint: 'Correct, but it took real effort', q: 3 },
+  { k: 'good', label: 'Good', hint: 'Correct after a moment’s thought', q: 4 },
+  { k: 'easy', label: 'Easy', hint: 'Came to mind straight away', q: 5 },
+];
+const PASS_MARK = 0.8;                      // PLACEHOLDER: the mock grader's pass mark (stands in for the LLM, D22)
+const GRADING_MS = 700;                     // mock LLM latency, so the waiting state can be felt
+const EARLY_MAX = 10;                       // PLACEHOLDER: how many upcoming items "Review early" offers
+const MIN_COHORT = 5;                       // PLACEHOLDER: minimum cohort size k before peer counts show (open question)
 
 // MOCK content. Course codes other than the examples in D21 are invented, and the
 // "slides" and quotes are made up for the prototype — nothing here is from a real FUV course.
@@ -124,6 +133,37 @@ const COURSES = {
 for (const [code, c] of Object.entries(COURSES))
   c.topics.forEach((t, ti) => { t.id = `${code}-${ti}`; t.code = code; t.items.forEach((it, ii) => { it.id = `${t.id}-${ii}`; }); });
 const findTopic = id => Object.values(COURSES).flatMap(c => c.topics).find(t => t.id === id);
+const findSlide = id => { const t = findTopic(id.split('-').slice(0, 2).join('-')); return { t, s: t?.items.find(x => x.id === id) }; };
+
+// MOCK community pool (D1–D7): other learners' items in the same course, already clustered
+// into near-duplicates (D7 — embeddings in the real app). `revising` counts learners, never names
+// or scores (D3, D4). `topic` is the index into the course's topics.
+const POOL = {
+  CS201: [
+    { topic: 1, revising: 14, votes: 9, variants: [['What is the average-case time complexity of quicksort?', 'O(n log n)'], ['Average running time of quicksort?', 'O(n log n)'], ['Expected complexity of quicksort', 'n log n']] },
+    { topic: 0, revising: 11, votes: 6, variants: [['What is the time complexity of searching a linked list?', 'O(n)'], ['How long does it take to find a value in a linked list?', 'Linear time, O(n)']] },
+    { topic: 1, revising: 8, votes: 4, variants: [['Is merge sort stable?', 'Yes'], ['Merge sort: stable or unstable?', 'Stable']] },
+    { topic: 0, revising: 5, votes: 2, variants: [['What is a doubly linked list?', 'Each node points to both the next and the previous node']] },
+    { topic: 1, revising: 2, votes: 1, variants: [['Which sort is O(n log n) in the worst case and sorts in place?', 'Heapsort']] } ],
+  CS202: [
+    { topic: 1, revising: 12, votes: 7, variants: [['What is a cache hit?', 'The requested data is found in the cache'], ['Define cache hit', 'Data found in cache'], ['When does a cache hit happen?', 'When the data is already in the cache']] },
+    { topic: 0, revising: 9, votes: 5, variants: [['What is hexadecimal F in decimal?', '15'], ['0xF = ? (decimal)', '15']] },
+    { topic: 0, revising: 7, votes: 4, variants: [["How do you negate a number in two's complement?", 'Invert the bits and add 1'], ["Two's complement negation steps", 'Flip all bits, then add one']] },
+    { topic: 1, revising: 3, votes: 1, variants: [['What does the control unit do?', 'Directs the operation of the processor']] } ],
+  ECON101: [
+    { topic: 0, revising: 13, votes: 8, variants: [['What is a surplus?', 'Quantity supplied exceeds quantity demanded'], ['Define surplus', 'More is supplied than demanded'], ['When is there a surplus in a market?', 'When quantity supplied is greater than quantity demanded']] },
+    { topic: 1, revising: 10, votes: 6, variants: [['What is the formula for price elasticity of demand?', '% change in quantity demanded / % change in price'], ['How is price elasticity calculated?', 'Percentage change in quantity divided by percentage change in price']] },
+    { topic: 0, revising: 6, votes: 3, variants: [['What shifts the demand curve?', 'A change in a non-price factor such as income or preferences'], ['Name a demand shifter', 'Income']] },
+    { topic: 1, revising: 4, votes: 2, variants: [['What is demand called when elasticity is less than 1?', 'Inelastic']] } ],
+  PSY101: [
+    { topic: 0, revising: 15, votes: 10, variants: [['What is negative reinforcement?', 'Removing an unpleasant stimulus to increase a behaviour'], ['Negative reinforcement means?', 'Taking away something bad so a behaviour happens more'], ['Is negative reinforcement punishment?', 'No, it increases a behaviour by removing something unpleasant']] },
+    { topic: 1, revising: 9, votes: 5, variants: [['What is the serial position effect?', 'Better recall of items at the start and end of a list'], ['Primacy and recency together are called?', 'The serial position effect']] },
+    { topic: 0, revising: 8, votes: 3, variants: [['Who is associated with operant conditioning?', 'B. F. Skinner'], ['Operant conditioning researcher', 'Skinner']] },
+    { topic: 1, revising: 2, votes: 0, variants: [['What is chunking?', 'Grouping information into meaningful units']] } ],
+};
+for (const [code, list] of Object.entries(POOL)) list.forEach((p, i) => { p.id = `pool-${code}-${i}`; p.topicId = `${code}-${p.topic}`; });
+// MOCK: how many learners revise each slide-derived item (slide items are always in the pool, D8).
+const slideRevising = s => 3 + (s.slide * 7) % 13;
 
 // Public content (D20): needs no student ID or course code. Opt-in from the home page.
 const PUBLIC_SET = 'IELTS vocabulary';
@@ -131,18 +171,23 @@ const SEED_VOCAB = [
   ['ephemeral', 'lasting for a very short time'], ['ubiquitous', 'present everywhere'],
   ['mitigate', 'make less severe'], ['meticulous', 'very careful and precise'],
 ];
+// MOCK universities. Only FUV has courses in the prototype; a course is identified by
+// university code + course code, since course codes can repeat across universities.
+const UNIVERSITIES = { FUV: 'Fulbright University Vietnam' };
 const ACCOUNT = { name: 'Demo Learner', email: 'demo.learner@example.com' };
 
 /* ---------- state ---------- */
 function freshState() {
-  return { user: null, dayOffset: 0, flow: 'A', threshold: 0.8, failSignIn: false, nextId: 1,
+  return { user: null, dayOffset: 0, grader: 'auto', failSignIn: false, nextId: 1,
     enrolments: [], seenTopics: {}, reports: [],
+    sharing: {}, votes: {}, poolReports: {},   // sharing is per course (D2); per account still pending
     items: [] };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || freshState(); } catch { S = freshState(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const ui = { chooser: false, signInMsg: '', join: null, add: null, pairs: null, pairsErr: '', compare: null, flash: '', keepFlash: false };
+const ui = { chooser: false, signInMsg: '', join: null, add: null, pairs: null, pairsErr: '', compare: null, flash: '', keepFlash: false,
+  poolFilter: { topic: '', source: '', hideMine: false } };
 let session = null;
 
 /* ---------- helpers ---------- */
@@ -163,7 +208,10 @@ function sm2(sched, q, day) {
   return { ef, reps, interval, due: day + interval };
 }
 
-/* ---------- grading: Levenshtein + token sort ratio, keyword check ---------- */
+/* ---------- grading: MOCK of the LLM grader (D22) ----------
+   The real grader is an LLM (Gemini) returning Correct / Not quite. This stand-in uses
+   Levenshtein + token sort ratio + keyword check, or a forced verdict from the test panel. */
+const mockVerdict = (item, typed) => S.grader === 'correct' ? true : S.grader === 'wrong' ? false : grade(item, typed) >= PASS_MARK;
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9^()' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 function lev(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -210,7 +258,7 @@ function viewSignIn() {
   return `<div class="card" style="max-width:420px;margin:48px auto;text-align:center">
     <span class="uc">Authenticate · included by every use case</span>
     <h1>Revision Platform</h1>
-    <p class="muted">Exam revision for your FUV courses: write your own questions, see what the slides cover that you missed, and review on a schedule. Any Google account works.</p>
+    <p class="muted">Exam revision for your university courses: write your own questions, see what the slides cover that you missed, and review on a schedule. Any Google account works.</p>
     ${ui.signInMsg ? `<div class="note bad" role="alert">${esc(ui.signInMsg)}</div>` : ''}
     ${ui.chooser ? `
       <p><strong>Choose an account</strong> <span class="muted small">(mock of the Google screen)</span></p>
@@ -228,9 +276,9 @@ function viewHome() {
       <td>${it.sched ? fmt(it.sched.due) : '—'}</td></tr>`).join('');
   const courses = S.enrolments.map(e => { const c = COURSES[e.code], mine = S.items.filter(it => it.topicId?.startsWith(e.code + '-'));
     return `<div class="card row" style="justify-content:space-between">
-      <div><a href="#/course/${e.code}"><strong>${e.code} · ${esc(c.title)}</strong></a><br>
-        <span class="muted small">${c.topics.filter(t => S.seenTopics[t.id]).length} of ${c.topics.length} topics opened · ${mine.length} item${mine.length === 1 ? '' : 's'} in your review set · ${mine.filter(isDue).length} due</span></div>
-      <a class="btn" href="#/course/${e.code}">Open course</a></div>`; }).join('');
+      <div><a href="#/course/${e.code}"><strong>${e.code} · ${esc(c.title)}</strong></a> <span class="tag">${e.uni}</span><br>
+        <span class="muted small">${c.topics.filter(t => S.seenTopics[t.id]).length} of ${c.topics.length} topics opened · ${mine.length} item${mine.length === 1 ? '' : 's'} in your review set · ${mine.filter(isDue).length} due · ${S.sharing[e.code] ? 'sharing' : 'not sharing'}</span></div>
+      <span class="row"><a class="btn" href="#/pool/${e.code}">Community pool</a><a class="btn" href="#/course/${e.code}">Open course</a></span></div>`; }).join('');
   const hasPublic = S.items.some(it => it.set === PUBLIC_SET);
   return `<h1>Hello, ${esc(S.user.name)}</h1>
     <p class="muted">Today is ${fmt(today())}.</p>
@@ -238,11 +286,11 @@ function viewHome() {
     ${S.items.length ? `<div class="card row" style="justify-content:space-between">
       <div><strong>${due} item${due === 1 ? '' : 's'} due today</strong><br><span class="muted small">${S.items.length} item${S.items.length === 1 ? '' : 's'} in your review set</span></div>
       <a class="btn ${due ? 'primary' : ''}" href="#/review">Start review</a></div>` : ''}
-    <h2>My FUV courses</h2>
+    <h2>My university courses</h2>
     ${courses || `<div class="card"><p><strong>Start with a course you are taking.</strong></p>
-      <p class="muted">Join it with your student ID and its course code. For each topic you first write your own questions, then see which points from the lecture slides you missed.</p>
-      <p><a class="btn primary" href="#/join">Join FUV course</a></p></div>`}
-    ${courses ? '<p><a href="#/join">Join another FUV course</a></p>' : ''}
+      <p class="muted">Join it with your university code, your student ID and the course code. For each topic you first write your own questions, then see which points from the lecture slides you missed.</p>
+      <p><a class="btn primary" href="#/join">Join university course</a></p></div>`}
+    ${courses ? '<p><a href="#/join">Join another university course</a></p>' : ''}
     <h2>My review set</h2>
     ${rows ? `<div class="card tablewrap" style="padding:8px"><table><thead><tr><th>Question</th><th>Answer</th><th>From</th><th>Status</th><th>Next review</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : '<p class="muted">Empty. Items you write for a topic, and slide-based questions you add, appear here.</p>'}
@@ -254,18 +302,38 @@ function viewHome() {
 }
 
 function startSession() {
-  session = { flow: S.flow, ids: S.items.filter(isDue).map(it => it.id), i: 0, results: [], typed: '', score: 0, prev: null, reporting: false, reportDone: false };
-  session.phase = session.flow === 'A' ? 'recall' : 'study';
+  session = { ids: S.items.filter(isDue).map(it => it.id), i: 0, results: [], typed: '', phase: 'list', prev: null, reporting: false, reportDone: false };
+}
+// The review starts with the list of due items, grouped by where they come from.
+function viewDueList(head) {
+  const due = session.ids.map(id => S.items.find(x => x.id === id));
+  const groups = [...new Set(due.map(it => it.set))].map(set => ({ set, items: due.filter(it => it.set === set) }));
+  const when = it => !it.sched ? 'New' : it.sched.due < today() ? `${today() - it.sched.due} day${today() - it.sched.due === 1 ? '' : 's'} overdue` : 'Due today';
+  return `${head}<h1>Due for review</h1>
+    <div class="card row" style="justify-content:space-between"><div><strong>${due.length} item${due.length === 1 ? '' : 's'} due</strong>
+      <br><span class="muted small">in ${groups.length} set${groups.length === 1 ? '' : 's'}</span></div>
+      <button class="primary" data-act="start-review" autofocus>Review all ${due.length}</button></div>
+    ${groups.map(g => `<div class="card"><div class="row" style="justify-content:space-between"><strong>${esc(g.set)}</strong>
+        <button data-act="start-review" data-set="${esc(g.set)}">Review these ${g.items.length}</button></div>
+      <ul class="plain">${g.items.map(it => `<li class="row" style="justify-content:space-between;padding:8px 0"><span>${esc(it.prompt)}</span><span class="tag ${status(it)}">${when(it)}</span></li>`).join('')}</ul></div>`).join('')}
+    <p><a href="#/home">Back to home</a></p>`;
 }
 function viewReview() {
   if (!session) startSession();
-  const s = session, head = `<span class="uc">UC1 · Review due items · flow ${s.flow}</span>`;
+  const s = session; let head = `<span class="uc">UC1 · Review due items</span>`;
   if (!s.ids.length) {                                   // 3a
     const next = S.items.filter(it => it.sched).map(it => it.sched.due).sort((a, b) => a - b)[0];
+    const upcoming = S.items.filter(it => it.sched).sort((a, b) => a.sched.due - b.sched.due).slice(0, EARLY_MAX);
     return `${head}<h1>Nothing is due</h1><div class="card">
       <p>${S.items.length ? `Your next item is due on <strong>${fmt(next)}</strong> (${inDays(next - today())}).` : 'Your set is empty. Add an item to start reviewing.'}</p>
-      <p><a class="btn" href="#/home">Back to home</a> ${S.items.length ? '' : '<a class="btn primary" href="#/add">Add new item</a>'}</p></div>`;
+      <p><a class="btn" href="#/home">Back to home</a> ${S.items.length ? '' : '<a class="btn primary" href="#/add">Add new item</a>'}</p></div>
+      ${upcoming.length ? `<h2>Review early</h2><div class="card">
+        <p class="muted">Practise the items coming up next. Practice does not change when they are due: spaced repetition works best when items are reviewed on their due date.</p>
+        <ul class="plain">${upcoming.map(it => `<li class="row" style="justify-content:space-between;padding:8px 0"><span>${esc(it.prompt)} <span class="muted small">· ${esc(it.set)}</span></span><span class="tag">Due ${inDays(it.sched.due - today())}</span></li>`).join('')}</ul>
+        <p><button class="primary" data-act="start-early">Practise these ${upcoming.length}</button></p></div>` : ''}`;
   }
+  if (s.phase === 'list') return viewDueList(head);
+  if (s.early) head = `<span class="uc">UC1 · Review early (practice — schedule unchanged)</span>`;
   if (s.i >= s.ids.length) return viewSummary(head);
   const it = S.items.find(x => x.id === s.ids[s.i]);
   const top = `${head}<div class="row" style="justify-content:space-between"><span class="progress">Item ${s.i + 1} of ${s.ids.length} · ${esc(it.set)}</span>
@@ -282,38 +350,40 @@ function viewReview() {
   const target = `<p class="small muted">Target answer</p><div class="answer">${esc(it.answer)}</div>`;
   const nextBtn = `<button class="primary" data-act="next" autofocus>${s.i + 1 < s.ids.length ? 'Next item' : 'Finish session'}</button>`;
   const dueLine = () => `<p>Next review: <strong>${fmt(it.sched.due)}</strong> (${inDays(it.sched.interval)}).</p>`;
+  const r = s.results.at(-1), effort = r?.effort && EFFORTS.find(e => e.k === r.effort);
+  const correctNote = () => `<div class="note ok" role="status"><strong>Correct</strong>${r.overridden ? ' — marked correct by you' : ''}</div>`;
   let body = '';
-  if (s.phase === 'study')
-    body = `<p class="small muted">Study</p><div class="prompt">${esc(it.prompt)}</div>${target}${source}
-      <p><button class="primary" data-act="ready" autofocus>Ready to recall</button></p>`;
-  else if (s.phase === 'recall')
+  if (s.phase === 'recall')
     body = `<div class="prompt">${esc(it.prompt)}</div>${answerForm}`;
-  else if (s.phase === 'verdict') {                       // flow A
-    const r = s.results.at(-1);
+  else if (s.phase === 'practised')                       // early review: verdict only, no schedule change
     body = `<div class="prompt">${esc(it.prompt)}</div>
-      <div class="note ${r.correct ? 'ok' : 'bad'}" role="status"><strong>${r.correct ? 'Correct' : 'Not quite'}</strong>${r.overridden ? ' — marked correct by you' : ` · ${Math.round(s.score * 100)}% match`}</div>
+      <div class="note ${r.correct ? 'ok' : 'bad'}" role="status"><strong>${r.correct ? 'Correct' : 'Not quite'}</strong></div>
+      ${typed}${target}${source}<p class="muted">Practice only. Still due on <strong>${fmt(it.sched.due)}</strong> (${inDays(it.sched.due - today())}).</p>
+      <p>${nextBtn}</p>${report}`;
+  else if (s.phase === 'grading')                         // waiting for the LLM grader (D22)
+    body = `<div class="prompt">${esc(it.prompt)}</div>${typed}<div class="note warn" role="status">Checking your answer…</div>`;
+  else if (s.phase === 'verdict')                         // Not quite: q = 2, no rating (D23)
+    body = `<div class="prompt">${esc(it.prompt)}</div>
+      <div class="note bad" role="status"><strong>Not quite</strong></div>
       ${typed}${target}${source}${dueLine()}
-      <p class="row">${nextBtn}${r.correct ? '' : '<button data-act="override">I was right</button>'}</p>${report}`;
-  } else if (s.phase === 'grade')                         // flow B
-    body = `<div class="prompt">${esc(it.prompt)}</div>
-      <div class="note warn" role="status">Similarity: <strong>${Math.round(s.score * 100)}%</strong> <span class="small">(advice only — your rating sets the schedule)</span></div>
-      ${typed}${target}${source}
-      <p><strong>How well did you recall it?</strong></p>
-      ${[1, 2, 3].map(n => `<p><button data-act="rate" data-n="${n}" style="width:100%;text-align:left"><strong>${n}</strong> · ${RATINGS[n]}</button></p>`).join('')}${report}`;
+      <p class="row">${nextBtn}<button data-act="override">I was right</button></p>${report}`;
+  else if (s.phase === 'rate')                            // Correct: the learner rates recall difficulty (D23)
+    body = `<div class="prompt">${esc(it.prompt)}</div>${correctNote()}${typed}${target}${source}
+      <p><strong>How hard was it to recall?</strong></p>
+      <div class="row">${EFFORTS.map(e => `<button data-act="rate" data-k="${e.k}" style="flex:1;min-width:140px;text-align:left"><strong>${e.label}</strong><br><span class="small muted">${e.hint}</span></button>`).join('')}</div>${report}`;
   else if (s.phase === 'rated')
-    body = `<div class="prompt">${esc(it.prompt)}</div><p>You rated: <strong>${s.results.at(-1).rating}</strong> · ${RATINGS[s.results.at(-1).rating]}</p>${dueLine()}<p>${nextBtn}</p>${report}`;
+    body = `<div class="prompt">${esc(it.prompt)}</div>${correctNote()}<p>You rated it <strong>${effort.label}</strong>.</p>${dueLine()}<p>${nextBtn}</p>${report}`;
   return `${top}<div class="card">${body}</div>`;
 }
+const resultText = x => x.correct ? `Correct${x.overridden ? ' (by you)' : ''} · ${EFFORTS.find(e => e.k === x.effort)?.label ?? 'not rated'}` : 'Not quite';
 function viewSummary(head) {
-  const r = session.results;
-  const line = session.flow === 'A'
-    ? `${r.filter(x => x.correct).length} correct, ${r.filter(x => !x.correct).length} to review again${r.some(x => x.overridden) ? ` (${r.filter(x => x.overridden).length} marked correct by you)` : ''}.`
-    : [3, 2, 1].map(n => `${r.filter(x => x.rating === n).length} rated ${n}`).join(', ') + '.';
+  const r = session.results, ok = r.filter(x => x.correct);
+  const line = session.early ? `${ok.length} correct, ${r.length - ok.length} not quite. Practice only: due dates are unchanged.` : `${ok.length} correct (${EFFORTS.map(e => `${ok.filter(x => x.effort === e.k).length} ${e.label.toLowerCase()}`).join(', ')}), ${r.length - ok.length} to review again${r.some(x => x.overridden) ? ` · ${r.filter(x => x.overridden).length} marked correct by you` : ''}.`;
   const rows = r.map(x => { const it = S.items.find(i => i.id === x.id);
-    return `<tr><td>${esc(it.prompt)}</td><td>${session.flow === 'A' ? (x.correct ? 'Correct' : 'Not quite') : 'Rated ' + x.rating}</td><td>${fmt(it.sched.due)}</td></tr>`; }).join('');
+    return `<tr><td>${esc(it.prompt)}</td><td>${session.early ? (x.correct ? 'Correct' : 'Not quite') : resultText(x)}</td><td>${it.sched ? fmt(it.sched.due) : '—'}</td></tr>`; }).join('');
   return `${head}<h1>Session complete</h1><div class="card"><p><strong>${r.length} item${r.length === 1 ? '' : 's'} reviewed.</strong> ${line}</p>
     <div class="tablewrap"><table><thead><tr><th>Item</th><th>Result</th><th>Next review</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p><a class="btn primary" href="#/home">Back to home</a></p></div>`;
+    <p class="row"><a class="btn primary" href="#/home">Back to home</a>${S.items.some(isDue) ? '<button data-act="restart-review">See what is still due</button>' : ''}</p></div>`;
 }
 
 function viewAdd() {
@@ -337,26 +407,87 @@ function viewAdd() {
 }
 
 function viewJoin() {
-  const f = ui.join || { sid: '', code: '', err: '' };
-  return `<span class="uc">UC2 · Join FUV course</span><h1>Join FUV course</h1>
+  const f = ui.join || { uni: '', sid: '', code: '', err: '' };
+  return `<span class="uc">UC2 · Join university course</span><h1>Join university course</h1>
     <div class="card"><form data-form="join">
       ${f.err ? `<div class="note bad" role="alert">${esc(f.err)}</div>` : ''}
-      <label for="sid">Student ID</label><input type="text" id="sid" value="${esc(f.sid)}" autocomplete="off" autofocus>
+      <label for="uni">University code</label><input type="text" id="uni" class="${f.badUni ? 'err' : ''}" value="${esc(f.uni)}" placeholder="e.g. FUV" autocomplete="off" autofocus>
+      <label for="sid">Student ID</label><input type="text" id="sid" value="${esc(f.sid)}" autocomplete="off">
       <p class="muted small">Not checked, and never shown to other learners.</p>
-      <label for="code">Course code</label><input type="text" id="code" class="${f.err && f.badCode ? 'err' : ''}" value="${esc(f.code)}" placeholder="e.g. CS201" autocomplete="off">
+      <label for="code">Course code</label><input type="text" id="code" class="${f.badCode ? 'err' : ''}" value="${esc(f.code)}" placeholder="e.g. CS201" autocomplete="off">
       <p class="row"><button class="primary">Join course</button><a href="#/home">Cancel</a></p>
     </form></div>
-    <p class="muted small">Prototype courses: ${Object.keys(COURSES).join(', ')}.</p>`;
+    <p class="muted small">Prototype: university ${Object.keys(UNIVERSITIES).join(', ')}; courses ${Object.keys(COURSES).join(', ')}.</p>`;
 }
 
 function viewCourse(code) {
   const c = COURSES[code];
-  if (!c || !S.enrolments.some(e => e.code === code)) return `<h1>Course not found</h1><p><a href="#/join">Join FUV course</a></p>`;
+  if (!c || !S.enrolments.some(e => e.code === code)) return `<h1>Course not found</h1><p><a href="#/join">Join university course</a></p>`;
   return `<span class="uc">UC2 · step 7 — course topics</span><h1>${code} · ${esc(c.title)}</h1>
     ${ui.flash ? `<div class="note ok" role="status">${esc(ui.flash)}</div>` : ''}
     <div class="card"><ul class="plain">${c.topics.map(t => `<li class="row" style="justify-content:space-between">
       <a href="#/topic/${t.id}">${esc(t.title)}</a><span class="tag">${S.seenTopics[t.id] ? 'Slide items visible' : 'Not opened yet'}</span></li>`).join('')}</ul></div>
+    <div class="card row" style="justify-content:space-between"><div><strong>Community pool</strong><br>
+      <span class="muted small">What other ${code} learners are revising, ranked by what you are missing. ${S.sharing[code] ? 'You are sharing.' : 'Share your items to see theirs.'}</span></div>
+      <a class="btn" href="#/pool/${code}">Open pool</a></div>
     <p><a href="#/home">Back to home</a></p>`;
+}
+
+/* ---------- community pool (D1–D8, D11) ---------- */
+// The learner's gap for a pool entry: missing from their set > still learning > mastered.
+function gapOf(inSet) {
+  if (!inSet) return { w: 1, label: 'Not in your set', cls: 'Learning' };
+  return status(inSet) === 'Mastered' ? { w: 0.1, label: 'In your set · mastered', cls: 'Mastered' } : { w: 0.5, label: 'In your set · learning', cls: '' };
+}
+// PLACEHOLDER ranking: importance (learners revising + votes) × gap (D7 names the inputs, not the formula).
+function poolEntries(code) {
+  const c = COURSES[code], own = id => S.items.find(it => it.slideId === id || it.poolId === id);
+  const slides = c.topics.flatMap(t => t.items.map(s => ({ id: s.id, kind: 'slide', topicId: t.id, prompt: s.prompt, answer: s.answer,
+    cite: cite(t)(s), quote: s.quote, revising: slideRevising(s), votes: 0, variants: [] })));
+  const peers = POOL[code].map(p => ({ id: p.id, kind: 'peer', topicId: p.topicId, prompt: p.variants[0][0], answer: p.variants[0][1],
+    revising: p.revising, votes: p.votes + (S.votes[p.id] ? 1 : 0), variants: p.variants.slice(1) }));
+  return [...slides, ...peers].map(e => { const mine = own(e.id), gap = gapOf(mine);
+    return { ...e, mine, gap, rank: (e.revising + e.votes) * gap.w }; }).sort((a, b) => b.rank - a.rank);
+}
+function viewPool(code) {
+  const c = COURSES[code];
+  if (!c || !S.enrolments.some(e => e.code === code)) return `<h1>Course not found</h1><p><a href="#/join">Join university course</a></p>`;
+  const sharing = !!S.sharing[code], f = ui.poolFilter;
+  const myCount = S.items.filter(it => it.topicId?.startsWith(code + '-') && it.origin === 'own').length;
+  // Write first (D13): a topic's pool stays hidden until the learner has opened it.
+  const closed = c.topics.filter(t => !S.seenTopics[t.id]);
+  const all = poolEntries(code).filter(e => S.seenTopics[e.topicId]);
+  const shown = all.filter(e => (sharing || e.kind === 'slide') && (!f.topic || e.topicId === f.topic) && (!f.source || e.kind === f.source) && !(f.hideMine && e.mine));
+  const hiddenPeers = sharing ? 0 : all.filter(e => e.kind === 'peer').length;
+  const share = sharing
+    ? `<div class="card row" style="justify-content:space-between"><div><strong>You share your ${code} items</strong> (${myCount} so far)<br>
+        <span class="muted small">Other ${code} learners see that you revise these items, never how well you know them.</span></div>
+        <button data-act="share" data-code="${code}">Stop sharing</button></div>`
+    : `<div class="card"><p><strong>Share your ${code} items to see what other learners are revising.</strong></p>
+        <p class="muted">Sharing is all or nothing for this course: every item you write for ${code} becomes visible to other ${code} learners who also share. They see <em>that</em> you revise an item, never <em>how well</em>.</p>
+        <p><button class="primary" data-act="share" data-code="${code}">Share my ${code} items</button></p></div>`;
+  const count = n => n < MIN_COHORT ? `fewer than ${MIN_COHORT} learners revising` : `${n} learners revising`;
+  const li = e => `<li><strong>${esc(e.prompt)}</strong><br>${esc(e.answer)}
+      <p class="row small" style="margin:6px 0">${e.kind === 'slide' ? `<span class="tag">${esc(e.cite)}</span>` : '<span class="tag">From learners</span>'}
+        <span class="muted">${count(e.revising)}${e.kind === 'peer' ? ` · ${e.votes} helpful vote${e.votes === 1 ? '' : 's'}` : ''}</span>
+        <span class="tag ${e.gap.cls}">${e.gap.label}</span></p>
+      ${e.quote ? `<blockquote>“${esc(e.quote)}”</blockquote>` : ''}
+      ${e.variants.length ? `<details class="small"><summary>${e.variants.length} similar question${e.variants.length === 1 ? '' : 's'} merged</summary><ul>${e.variants.map(([q, a]) => `<li>${esc(q)} — <span class="muted">${esc(a)}</span></li>`).join('')}</ul></details>` : ''}
+      <p class="row"><button data-act="add-pool" data-id="${e.id}" ${e.mine ? 'disabled' : ''}>${e.mine ? 'In my review set' : 'Add to my review set'}</button>
+        ${e.kind === 'peer' ? `<button data-act="vote" data-id="${e.id}" aria-pressed="${!!S.votes[e.id]}">${S.votes[e.id] ? '▲ Voted helpful' : '▲ Helpful'}</button>
+          ${S.poolReports[e.id] ? '<span class="tag bad">Reported</span>' : `<button class="link small" data-act="report-pool" data-id="${e.id}">Report as wrong</button>`}` : ''}</p></li>`;
+  const sel = (name, opts, v) => `<select name="${name}" style="font:inherit;padding:6px 8px;border:1px solid #b9c0cc;border-radius:8px;background:#fff">${opts.map(([val, l]) => `<option value="${val}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<span class="uc">Community pool · D1–D8, D11</span><h1>${code} community pool</h1>
+    <p class="muted">Slide-based questions and what other ${code} learners are revising, ranked by importance and by what you are missing.</p>
+    ${ui.flash ? `<div class="note warn" role="status">${esc(ui.flash)}</div>` : ''}
+    ${share}
+    ${closed.length ? `<div class="note warn">Write your own questions first: ${closed.map(t => `<a href="#/topic/${t.id}">${esc(t.title)}</a>`).join(', ')} ${closed.length === 1 ? 'is' : 'are'} hidden here until you open ${closed.length === 1 ? 'it' : 'them'}.</div>` : ''}
+    ${all.length ? `<div class="row small">${sel('pf-topic', [['', 'All topics'], ...c.topics.filter(t => S.seenTopics[t.id]).map(t => [t.id, t.title])], f.topic)}
+      ${sel('pf-source', [['', 'All sources'], ['slide', 'From slides'], ['peer', 'From learners']], f.source)}
+      <label style="display:inline;font-weight:400;margin:0"><input type="checkbox" name="pf-hide" ${f.hideMine ? 'checked' : ''}> Hide items already in my set</label></div>
+    <div class="card"><ul class="plain">${shown.map(li).join('') || '<li class="muted">Nothing matches these filters.</li>'}</ul></div>
+    ${hiddenPeers ? `<div class="note warn">🔒 <strong>${hiddenPeers} more question${hiddenPeers === 1 ? '' : 's'} written by other ${code} learners.</strong> Turn on sharing above to see ${hiddenPeers === 1 ? 'it' : 'them'}: learners who share their own questions see everyone else's.</div>` : ''}` : ''}
+    <p><a href="#/course/${code}">Back to ${code}</a></p>`;
 }
 
 function viewTopic(id) {
@@ -405,22 +536,20 @@ function viewPanel() {
     <p class="muted">For testers only — not part of the product.</p>
     <p>Simulated today: <strong>${fmt(today())}</strong></p>
     <p class="row"><button data-act="day" data-n="1">+1 day</button><button data-act="day" data-n="7">+7 days</button></p><hr>
-    <p><strong>UC1 review flow</strong></p>
-    <label><input type="radio" name="flow" value="A" ${S.flow === 'A' ? 'checked' : ''}> A · type → system verdict → "I was right" <span class="muted">(use_cases.md)</span></label>
-    <label><input type="radio" name="flow" value="B" ${S.flow === 'B' ? 'checked' : ''}> B · study → recall → self-rate 1–3 <span class="muted">(sequence diagram)</span></label>
-    <p class="muted">Applies from the next session.</p><hr>
-    <label>Flow A pass mark: <strong>${Math.round(S.threshold * 100)}%</strong><br><input type="range" name="threshold" min="50" max="100" step="5" value="${S.threshold * 100}" style="width:100%"></label>
+    <p><strong>Mock LLM grader (D22)</strong></p>
+    ${[['auto', `Similarity ≥ ${Math.round(PASS_MARK * 100)}% counts as Correct`], ['correct', 'Always Correct'], ['wrong', 'Always Not quite']].map(([v, l]) =>
+      `<label><input type="radio" name="grader" value="${v}" ${S.grader === v ? 'checked' : ''}> ${l}</label>`).join('')}<hr>
     <label><input type="checkbox" name="failSignIn" ${S.failSignIn ? 'checked' : ''}> Make the next sign-in fail</label><hr>
-    <p class="muted">Placeholders, not decisions: pass mark, verdict/rating → SM-2 score, Mastered at ${MASTERY_DAYS} days, slide content and course codes.</p>
+    <p class="muted">Placeholders, not decisions: the mock grader, Mastered at ${MASTERY_DAYS} days, pool ranking formula, minimum cohort of ${MIN_COHORT}, slide content, other learners' items and course codes.</p>
     <p class="row"><button data-act="signout">Sign out</button><button data-act="reset">Reset all data</button></p></div>`;
 }
 
 function render() {
   const [page, arg] = route();
   document.getElementById('bar').innerHTML = `<span class="brand">Revision Platform <span class="tag">prototype</span></span>` + (S.user ? `<nav>
-      ${[['home', 'Home'], ['review', 'Review'], ['add', 'Add item'], ['join', 'Join FUV course']].map(([p, l]) => `<a href="#/${p}" class="${page === p ? 'on' : ''}">${l}</a>`).join('')}
+      ${[['home', 'Home'], ['review', 'Review'], ['add', 'Add item'], ['join', 'Join university course']].map(([p, l]) => `<a href="#/${p}" class="${page === p ? 'on' : ''}">${l}</a>`).join('')}
     </nav><button class="link small" data-act="signout">Sign out</button>` : '');
-  const views = { home: viewHome, review: viewReview, add: viewAdd, join: viewJoin, course: () => viewCourse(arg), topic: () => viewTopic(arg) };
+  const views = { home: viewHome, review: viewReview, add: viewAdd, join: viewJoin, course: () => viewCourse(arg), topic: () => viewTopic(arg), pool: () => viewPool(arg) };
   document.getElementById('app').innerHTML = S.user ? (views[page] || viewHome)() : viewSignIn();
   const panel = document.getElementById('panel'); panel.innerHTML = viewPanel();
   (document.querySelector('#rep') || document.querySelector('#app [autofocus]'))?.focus();
@@ -442,18 +571,27 @@ const actions = {
   reset() { if (confirm('Erase all prototype data and start again?')) { S = freshState(); session = null; Object.assign(ui, { join: null, add: null, pairs: null, compare: null, flash: '' }); go('home'); } },
   day(el) { S.dayOffset += +el.dataset.n; session = null; },
   leave() { goWithFlash('home', 'Session left. Items you answered keep their new schedule; the rest are still due.'); return false; },
-  ready() { session.phase = 'recall'; },
-  override() {
+  override() {                                            // 5a: discard the Not quite schedule, then rate (D23)
     const it = currentItem(), r = session.results.at(-1);
-    it.sched = session.prev; it.log.pop(); applyReview(it, Q_FROM_VERDICT[true], session.score);
-    r.correct = true; r.overridden = true;
+    it.sched = session.prev; it.log.pop();
+    r.correct = true; r.overridden = true; session.phase = 'rate';
   },
   rate(el) {
-    const n = +el.dataset.n, it = currentItem();
-    applyReview(it, Q_FROM_RATING[n], session.score);
-    session.results.push({ id: it.id, rating: n }); session.phase = 'rated';
+    const e = EFFORTS.find(x => x.k === el.dataset.k), it = currentItem();
+    applyReview(it, e.q);
+    session.results.at(-1).effort = e.k; session.phase = 'rated';
   },
-  next() { Object.assign(session, { i: session.i + 1, phase: session.flow === 'A' ? 'recall' : 'study', typed: '', reporting: false, reportDone: false }); },
+  'restart-review'() { startSession(); },
+  'start-early'() {
+    const ids = S.items.filter(it => it.sched).sort((a, b) => a.sched.due - b.sched.due).slice(0, EARLY_MAX).map(it => it.id);
+    Object.assign(session, { ids, i: 0, results: [], early: true, phase: 'recall' });
+  },
+  'start-review'(el) {
+    const set = el.dataset.set;
+    if (set) session.ids = session.ids.filter(id => S.items.find(x => x.id === id).set === set);
+    session.phase = 'recall';
+  },
+  next() { Object.assign(session, { i: session.i + 1, phase: 'recall', typed: '', prev: null, reporting: false, reportDone: false }); },
   'report-open'() { session.reporting = true; },
   'report-close'() { session.reporting = false; },
   'add-public'() {
@@ -462,20 +600,39 @@ const actions = {
   'pair-add'() { ui.pairs.push({ q: '', a: '' }); },
   'pair-del'(el) { ui.pairs.splice(+el.dataset.i, 1); if (!ui.pairs.length) ui.pairs.push({ q: '', a: '' }); },
   'skip-write'() { S.seenTopics[route()[1]] = true; ui.pairs = null; ui.pairsErr = ''; },   // 3a: nothing saved, no penalty
-  'add-slide'(el) {
-    const t = findTopic(route()[1]), s = t.items.find(x => x.id === el.dataset.id);
-    S.items.push({ id: 'i' + S.nextId++, prompt: s.prompt, answer: s.answer, kw: s.kw, origin: 'slide', slideId: s.id, topicId: t.id,
-      set: `${t.code} · ${t.title}`, cite: cite(t)(s), sched: null, log: [] });
+  'add-slide'(el) { addSlide(el.dataset.id); },
+  'add-pool'(el) {
+    const id = el.dataset.id;
+    if (!id.startsWith('pool-')) return addSlide(id);
+    const p = POOL[route()[1]].find(x => x.id === id), t = findTopic(p.topicId);
+    S.items.push({ id: 'i' + S.nextId++, prompt: p.variants[0][0], answer: p.variants[0][1], origin: 'peer', poolId: id, topicId: t.id,
+      set: `${t.code} · ${t.title}`, cite: 'From other learners', sched: null, log: [] });
   },
+  share(el) {
+    const code = el.dataset.code; S.sharing[code] = !S.sharing[code];
+    ui.flash = S.sharing[code] ? '' : 'You stopped sharing. What happens to the items you already shared is not decided yet.';
+  },
+  vote(el) { S.votes[el.dataset.id] = !S.votes[el.dataset.id]; },
+  'report-pool'(el) { S.poolReports[el.dataset.id] = true; },   // what a report then does is open (D12)
 };
+function addSlide(id) {
+  const { t, s } = findSlide(id);
+  S.items.push({ id: 'i' + S.nextId++, prompt: s.prompt, answer: s.answer, kw: s.kw, origin: 'slide', slideId: s.id, topicId: t.id,
+    set: `${t.code} · ${t.title}`, cite: cite(t)(s), sched: null, log: [] });
+}
 
 const forms = {
   answer(f) {
-    const it = currentItem(); session.typed = f.querySelector('#ans').value; session.score = grade(it, session.typed);
-    if (session.flow === 'B') { session.phase = 'grade'; return; }
-    const correct = session.score >= S.threshold;
-    session.prev = it.sched; applyReview(it, Q_FROM_VERDICT[correct], session.score);
-    session.results.push({ id: it.id, correct }); session.phase = 'verdict';
+    const s = session, it = currentItem(); s.typed = f.querySelector('#ans').value; s.phase = 'grading';
+    setTimeout(() => {
+      if (session !== s || s.phase !== 'grading') return;     // the learner left while grading
+      const correct = mockVerdict(it, s.typed);
+      s.results.push({ id: it.id, correct });
+      if (s.early) s.phase = 'practised';
+      else if (correct) s.phase = 'rate';
+      else { s.prev = it.sched; applyReview(it, Q_NOT_QUITE); s.phase = 'verdict'; }
+      save(); render();
+    }, GRADING_MS);
   },
   report(f) {
     const it = currentItem(); S.reports.push({ itemId: it.id, text: f.querySelector('#rep').value.trim(), day: today() });
@@ -490,11 +647,14 @@ const forms = {
     ui.add = { q: '', a: '', topicId, err: {} }; ui.flash = `Saved “${q}”. Add another, or go back to review it.`;
   },
   join(f) {
-    const sid = f.querySelector('#sid').value.trim(), raw = f.querySelector('#code').value, code = raw.toUpperCase().replace(/\s+/g, '');
-    if (!sid || !code) { ui.join = { sid, code: raw, err: 'Enter both your student ID and the course code.' }; return; }
-    if (!COURSES[code]) { ui.join = { sid, code: raw, badCode: true, err: `No course has the code “${raw.trim()}”. Check the code and try again.` }; return; }   // 5a
+    const up = v => v.toUpperCase().replace(/\s+/g, '');
+    const rawUni = f.querySelector('#uni').value, uni = up(rawUni), sid = f.querySelector('#sid').value.trim(), raw = f.querySelector('#code').value, code = up(raw);
+    const keep = { uni: rawUni, sid, code: raw };
+    if (!uni || !sid || !code) { ui.join = { ...keep, err: 'Enter your university code, your student ID and the course code.' }; return; }
+    if (!UNIVERSITIES[uni]) { ui.join = { ...keep, badUni: true, err: `No university has the code “${rawUni.trim()}”. Check the code and try again.` }; return; }
+    if (!COURSES[code]) { ui.join = { ...keep, badCode: true, err: `${uni} has no course with the code “${raw.trim()}”. Check the code and try again.` }; return; }   // 5a
     const already = S.enrolments.some(e => e.code === code);                                                                                     // 5b
-    if (!already) S.enrolments.push({ code, studentId: sid });
+    if (!already) S.enrolments.push({ uni, code, studentId: sid });
     goWithFlash('course/' + code, already ? 'You have already joined this course.' : `You joined ${code}.`);
     return false;
   },
@@ -526,11 +686,13 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.pair) ui.pairs[+t.dataset.pair][t.dataset.k] = t.value;
-  if (t.name === 'threshold') { S.threshold = t.value / 100; save(); t.previousElementSibling.previousElementSibling.textContent = t.value + '%'; }
 });
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (t.name === 'flow') { S.flow = t.value; save(); }
+  const t = e.target, f = ui.poolFilter;
+  if (t.name === 'grader') { S.grader = t.value; save(); }
+  if (t.name === 'pf-topic') { f.topic = t.value; render(); }
+  if (t.name === 'pf-source') { f.source = t.value; render(); }
+  if (t.name === 'pf-hide') { f.hideMine = t.checked; render(); }
   if (t.name === 'failSignIn') { S.failSignIn = t.checked; save(); }
 });
 

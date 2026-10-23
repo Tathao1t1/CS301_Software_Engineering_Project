@@ -46,10 +46,10 @@ Auth: Firebase Authentication, Google OAuth, any Google account (no domain lock)
 - $EF' = EF + (0.1 - (5-q)(0.08 + (5-q) \times 0.02))$
 - $I(1)=1$, $I(2)=6$, $I(n) = I(n-1) \times EF'$
 
-**Answer similarity (two-tier):**
-- Vocabulary/short answers: Levenshtein Distance + Token Sort Ratio (fuzzy string match)
-- Conceptual answers: keyword presence check + user confirmation override ("I was right" button)
-- Acceptance thresholds are not yet defined — this needs a decision before Sprint 2
+**Grading & SM-2 quality (D22–D23):**
+- Correctness is decided by an LLM (Gemini) grading the typed answer against the target answer → Correct / Not quite. The learner can override "Not quite" with "I was right".
+- The learner rates recall difficulty only after a Correct verdict: Hard / Good / Easy → q = 3 / 4 / 5. Not quite → q = 2, no rating.
+- Grader inputs, strictness, fallback, and whether `rapidfuzz` short-circuits exact matches are still open.
 
 **Data model hierarchy:** `Course → Topic → RevisionItem` (polymorphic on `format`: vocabulary or exam concept)
 
@@ -81,11 +81,12 @@ Summarised from `decisions.md`, which is the source of truth and overrides `feas
 - FUV course access = self-declared student ID (unverified) + the course's catalogue code. The code identifies the course; it does not restrict access. Public content (e.g. IELTS) needs neither.
 - Never show a learner's student ID to other learners.
 
-**Scope (D16–D17)**
+**Scope (D16–D17, D26)**
 - Demo courses (4): Data Structures & Algorithms, Computer Organization, Principles of Economics 1, Introduction to Psychology.
 - Pilot with real students this semester, before final exams.
+- Pilot capped at about 50 learners to keep LLM cost predictable; Gemini stays the grader — free tier for development with test data only, Vertex AI on faculty credits for real students (D26).
 
-**Still open (do not assume an answer):** SM-2 rating scale (1–5 vs 0–5) and verdict → q mapping; grading acceptance thresholds; meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; consent text for background use of mastery data (Decree 13/2023); gap-analysis ownership between the two members.
+**Still open (do not assume an answer):** LLM grading details (grader inputs, strictness, fallback, `rapidfuzz` shortcut); meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; consent text for background use of mastery data (Decree 13/2023); gap-analysis ownership between the two members.
 
 ## Development Phases
 
@@ -102,6 +103,7 @@ Do not provision Cloud SQL before Sprint 3 — schema changes daily in early spr
 - `diagram.md` — Mermaid concept diagram of the personal vs. community revision flow
 - `use_cases.md` — use case diagrams and use case descriptions (UC1 review due items, UC2 join FUV course, UC3 write own Q&A)
 - `UML_diagram.md` — use case, sequence, data flow (level 0 and 1) and state diagrams
-- `diagrams/` — the SVG files embedded by `use_cases.md` and `UML_diagram.md`
+- `architecture.md` — architecture sketch: style (layered, with a modular domain layer), main components, module interfaces and table ownership, the grading request path, local vs cloud setup, quality goals
+- `diagrams/` — the SVG files embedded by `use_cases.md`, `UML_diagram.md` and `architecture.md`
 - `decisions.md` — design decisions log (D1…); overrides `feasibility_report.md` where they conflict
-- `prototype/index.html` — throwaway single-file UX prototype of the four use cases (no backend, mock data, state in `localStorage`); open it directly in a browser. Not the start of the real app; values marked `PLACEHOLDER` in it are not decisions
+- `prototype/index.html` — throwaway single-file UX prototype of the four use cases, the D22–D23 grading flow and the community pool (no backend, mock data, state in `localStorage`); open it directly in a browser. Not the start of the real app; values marked `PLACEHOLDER` in it are not decisions
