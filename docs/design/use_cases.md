@@ -1,6 +1,6 @@
 # Use Case Diagrams
 
-One combined diagram, then one diagram per use case, each with its `includes` / `extends` relationships (CS301 Lecture 6, slide 17). Based on `decisions.md` D13, D19–D21.
+One combined diagram, then one diagram per use case, each with its `includes` / `extends` relationships (CS301 Lecture 6, slide 17). Based on `decisions.md` D13, D19–D24.
 
 Reading the diagrams:
 
@@ -26,30 +26,20 @@ Reading the diagrams:
 | Override verdict extends | Happens only when the learner disagrees with the automatic grade: "I was right" discards the system's verdict. |
 | Report wrong items extends | Happens only when the learner spots an error in an item. |
 
-## 2. Add new item
+## 2. Join university course
 
-![Use case diagram: Add new item](diagrams/use_case_2_add_item.svg)
-
-| Element | Why |
-|---|---|
-| Learner | Anyone signed in can add items to their own set, FUV or not (D19). |
-| Add new item | One task: enter a vocabulary word and its definition. Both fields are steps inside the use case, not separate use cases. |
-| includes Authenticate | The item is saved to the signed-in learner's personal set. |
-
-## 3. Join FUV course
-
-![Use case diagram: Join FUV course](diagrams/use_case_3_join.svg)
+![Use case diagram: Join university course](diagrams/use_case_2_join.svg)
 
 | Element | Why |
 |---|---|
 | FUV Student | A more specific role than Learner: someone taking an FUV course. |
-| Join FUV course | One task: enter the details that identify the course. These are steps inside the use case, not separate use cases (D20, D21). |
+| Join university course | One task: enter the university code, student ID and course code that identify the course. These are steps inside the use case, not separate use cases (D20, D21, D24). |
 | includes Authenticate | The enrolment is attached to the signed-in account. |
-| Unknown course code & professor extends | The exception path, when the course code and professor match no course. |
+| Unknown university or course code extends | The exception path, when the university code and course code match no course. |
 
-## 4. Write own Q&A for a topic
+## 3. Write own Q&A for a topic
 
-![Use case diagram: Write own Q&A for a topic](diagrams/use_case_4_write_qa.svg)
+![Use case diagram: Write own Q&A for a topic](diagrams/use_case_3_write_qa.svg)
 
 | Element | Why |
 |---|---|
@@ -57,11 +47,21 @@ Reading the diagrams:
 | includes View Q&A based on course slides | After writing, the app always shows the slide-derived Q&A, including the points the student's own items missed (D13). |
 | Skip writing own Q&A extends | Optional: the student may skip, at no cost (D14). |
 
+## 4. Add new item
+
+![Use case diagram: Add new item](diagrams/use_case_4_add_item.svg)
+
+| Element | Why |
+|---|---|
+| Learner | Anyone signed in can add items to their own set, FUV or not (D19). |
+| Add new item | One task: enter a vocabulary word and its definition. Both fields are steps inside the use case, not separate use cases. |
+| includes Authenticate | The item is saved to the signed-in learner's personal set. |
+
 ---
 
 # Use Case Descriptions
 
-The written form of diagrams 1, 3 and 4 above (2. Add new item has no written description yet). Each `«extends»` oval appears here as an extension, numbered after the main-scenario step it branches from (`3a` branches from step 3).
+The written form of diagrams 1–4 above; UC*n* matches diagram *n*. Each `«extends»` oval appears here as an extension, numbered after the main-scenario step it branches from (`3a` branches from step 3).
 
 ## UC1. Review due items
 
@@ -118,7 +118,7 @@ The written form of diagrams 1, 3 and 4 above (2. Add new item has no written de
 **Extensions**
 
 - **2a. Sign-in fails or is cancelled.** The system shows the sign-in page again; the use case ends.
-- **5a. The codes match no course (Unknown course code & professor).** The system says which code is unknown (the university, or the course at that university) and keeps what the student typed. The student corrects the code and resubmits (back to step 4), or cancels.
+- **5a. The codes match no course (Unknown university or course code).** The system says which code is unknown (the university, or the course at that university) and keeps what the student typed. The student corrects the code and resubmits (back to step 4), or cancels.
 - **5b. The student has already joined this course.** The system skips step 6 and opens the course.
 
 **Notes**
@@ -154,3 +154,28 @@ The written form of diagrams 1, 3 and 4 above (2. Add new item has no written de
 - **3a. The student skips writing (Skip writing own Q&A).** The system shows the topic's slide-derived items straight away. Nothing is saved and there is no penalty (D14). The use case ends.
 - **5a. A pair is missing its question or its answer.** The system marks the incomplete pair and keeps the rest. The student completes or deletes it and resubmits.
 - **8a. The student's items cover every slide point.** The system says nothing was missed and shows the slide-derived items.
+
+## UC4. Add new item
+
+| | |
+|---|---|
+| **Primary actor** | Learner (any signed-in user, FUV or not — D19) |
+| **Secondary actor** | Google Sign-In |
+| **Goal** | Add a vocabulary word and its definition to the learner's own set so it can be reviewed. |
+| **Trigger** | The learner chooses "Add new item". |
+| **Preconditions** | The learner has a Google account. |
+| **Postconditions** | The item is saved in the learner's personal set as a short-answer item (D15) and is Unattempted: it has no schedule until its first review. |
+
+**Main success scenario**
+
+1. The learner chooses "Add new item".
+2. The system authenticates the learner through Google Sign-In.
+3. The system asks for the vocabulary word and its definition.
+4. The learner enters both and submits.
+5. The system saves the item to the learner's personal set.
+6. The system confirms the item was added.
+
+**Extensions**
+
+- **2a. Sign-in fails or is cancelled.** The system shows the sign-in page again; the use case ends.
+- **4a. The word or the definition is empty.** The system marks the missing field and keeps what the learner typed. The learner completes it and resubmits (back to step 4), or cancels.

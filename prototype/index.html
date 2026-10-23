@@ -71,9 +71,9 @@
 <details id="panel"></details>
 
 <script>
-/* Throwaway UX prototype for use_cases.md (UC1–UC3 + Add new item) and the
-   community pool (decisions.md D1–D8, D11). No backend: state lives in localStorage.
-   Every value marked PLACEHOLDER stands in for an open question in decisions.md
+/* Throwaway UX prototype for docs/design/use_cases.md (UC1–UC4) and the
+   community pool (docs/planning/decisions.md D1–D8, D11). No backend: state lives in localStorage.
+   Every value marked PLACEHOLDER stands in for an open question in docs/planning/decisions.md
    and is not a decision. */
 
 const KEY = 'revision-prototype-v4';
@@ -199,7 +199,7 @@ const isDue = it => !it.sched || it.sched.due <= today();
 const status = it => !it.sched ? 'Unattempted' : it.sched.interval >= MASTERY_DAYS ? 'Mastered' : 'Learning';
 const cite = t => s => `From Lecture ${t.lecture}, slide ${s.slide}`;
 
-/* ---------- SM-2 (feasibility_report.md §4.2) ---------- */
+/* ---------- SM-2 (docs/planning/feasibility_report.md §4.2) ---------- */
 function sm2(sched, q, day) {
   let { ef, reps, interval } = sched || { ef: 2.5, reps: 0, interval: 0 };
   ef = Math.max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
@@ -390,7 +390,7 @@ function viewAdd() {
   const f = ui.add || { q: '', a: '', topicId: '', err: {} };
   const opts = S.enrolments.flatMap(e => COURSES[e.code].topics).map(t =>
     `<option value="${t.id}" ${f.topicId === t.id ? 'selected' : ''}>${t.code} · ${esc(t.title)}</option>`).join('');
-  return `<span class="uc">Add new item</span><h1>Add new item</h1>
+  return `<span class="uc">UC4 · Add new item</span><h1>Add new item</h1>
     ${ui.flash ? `<div class="note ok" role="status">${esc(ui.flash)}</div>` : ''}
     <div class="card"><form data-form="add">
       <label for="q">Question or term</label><input type="text" id="q" class="${f.err.q ? 'err' : ''}" value="${esc(f.q)}" autocomplete="off" autofocus>

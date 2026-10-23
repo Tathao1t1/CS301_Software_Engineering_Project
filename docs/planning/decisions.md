@@ -18,11 +18,12 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 
 | # | Decision | Date |
 |---|---|---|
-| D8 | Slide-derived items, organised by the syllabus, are **always in the pool** (solves cold start; anchors the syllabus coverage layer). Requires professor approval per course. | 2026-10-02 |
+| D8 | Slide-derived items, organised by the syllabus, are **always in the pool** (solves cold start; anchors the syllabus coverage layer). Requires professor approval per course (obtained, D28). | 2026-10-02 |
 | D9 | AI-generated items are grounded **strictly in the course slides** — no external sources. Each item cites `source_slide` + verbatim quote; the generator rejects items whose quote is not on the cited slide. The UI shows "From Lecture N, slide M". | 2026-10-02 |
 | D10 | Slides that only make sense with the live lecture (bare diagrams, "discussed in class") are **skipped** for now. | 2026-10-02 |
 | D11 | **TA verification is removed entirely.** Quality control = slide citation + learner reports + votes. | 2026-10-02 |
 | D12 | Wrong items reported by learners are "grounded". *(Exact meaning pending — see open questions.)* | 2026-10-02 |
+| D28 | **Slide use approved.** Professor approval obtained for all 4 demo courses (D16): slide-derived items may be generated, the slides may be sent to Gemini / Vertex AI for generation, and the items may be visible to anyone who signs in (course codes are public, D21). Resolves the slide-permission and professor-approval open questions. Slides stay out of git (`slides/` is ignored). | 2026-10-23 |
 
 ## Learning flow
 
@@ -43,11 +44,17 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | D17 | Pilot with real students **this semester, before final exams**. | 2026-10-02 |
 | D26 | **Pilot capped at 50 learners; Gemini stays the grader.** The pilot is limited to about 50 learners to keep LLM cost predictable. Grading and question generation stay on Gemini (D22): the Gemini API free tier during development with test data only, Vertex AI on the faculty credits once real students join. Estimated LLM cost for the pilot: about $5–20 a month for grading (up to about $50 in a heavy exam month on a Flash model at 2027 prices) and under $10 one-time to generate the four demo courses. | 2026-10-21 |
 
+## Team
+
+| # | Decision | Date |
+|---|---|---|
+| D27 | **Solo development.** The project is built by one developer; the Member 1 / Member 2 split (generalist vs AI specialist) no longer applies. Module boundaries stay as a design goal for maintainability, not for dividing work. Scope sized for two people may need cutting. | 2026-10-14 |
+
 ## Tech stack
 
 | # | Decision | Date |
 |---|---|---|
-| D18 | **Backend: Python + FastAPI, single service** (no separate Node API). Rationale: grading (`rapidfuzz`), embeddings, slide extraction (`python-pptx`/PyMuPDF) and Gemini SDK are strongest in Python; one backend language for both members. Frontend stays React + TypeScript (Vite); API types shared via FastAPI OpenAPI → `openapi-typescript` codegen. Avoid heavy imports (e.g. scikit-learn) to keep Cloud Run cold starts low — cluster via pgvector nearest-neighbour queries. | 2026-10-02 |
+| D18 | **Backend: Python + FastAPI, single service** (no separate Node API). Rationale: grading (`rapidfuzz`), embeddings, slide extraction (`python-pptx`/PyMuPDF) and Gemini SDK are strongest in Python; one backend language for the whole project. Frontend stays React + TypeScript (Vite); API types shared via FastAPI OpenAPI → `openapi-typescript` codegen. Avoid heavy imports (e.g. scikit-learn) to keep Cloud Run cold starts low — cluster via pgvector nearest-neighbour queries. | 2026-10-02 |
 
 ## Authentication & course access
 
@@ -62,24 +69,16 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 
 - **"Ground the wrong items" (D12):** does a reported item get hidden from everyone, flagged with a warning, or hidden only after N reports? Who un-grounds it?
 - **Pilot timing (D17):** spaced repetition needs weeks to show anything; a pilot only just before finals leaves no time to iterate or measure. Target start week?
-- **Gap-analysis ownership:** proposed — Review Engine (Member 2) computes coverage over opaque groups of item IDs; Member 1 owns syllabus → concepts and item ↔ concept links. Not yet confirmed.
+- **Gap-analysis module boundary (D27):** proposed — the Review Engine computes coverage over opaque groups of item IDs (`gap_signals`); Courses & Content owns syllabus → concepts and item ↔ concept links. Not yet confirmed.
 - **LLM grading details (D22):** what the grader sees (target answer only, or also the slide quote), how strict it is on partial answers, a fallback when Gemini is slow or unavailable, and whether exact or near-exact matches skip the LLM (`rapidfuzz`) to save cost and latency.
 - **Named vs counted** revising presence (D3).
 - **Private items** under all-or-nothing sharing — allowed or not?
 - **Turning sharing off** — what happens to own items in the pool and to others' forks.
 - **Consent text** for background use of mastery data (Decree 13/2023).
 - **Minimum cohort size k** before any peer-derived signal is shown.
-- **Member 2 access** — sign-in solved by D19 (any Google account); IAM on the faculty GCP project still open.
+- **Mastery threshold:** how long an item's interval must be before it counts as Mastered (state diagram in `UML_diagram.md`).
 - **Student ID (D20):** what is it used for, given it is unverified? Must be covered by the consent text and never shown to other learners.
-- **Slide permission under D21:** course codes are public, so anyone can reach slide-derived items. Ask professors for approval on that basis ("visible to anyone who signs in"), not "FUV students only".
-- **Professor approvals** — slide permission + sending slides to Vertex AI, ×4 courses.
 
 ## Report sections to update
 
-- §2 / §2.1 — remove "cohort gap analysis" from Member 2 unless ownership confirmed; add Question Generator as Must-Have.
-- §3.1 — community bank → all-or-nothing give-to-get pool; add slide-derived baseline; add write-first flow.
-- §3.2 / R3 — remove TA badge; replace with slide citation + reports + votes.
-- §3.3 — move embeddings/clustering and Vertex AI generation out of Could-Have.
-- §6 — fix Gantt `done`/`active` markers; pilot scope 1 course → 4.
-- R5 — cold start now handled by slide baseline, not synthetic telemetry.
-- §2.1 note / §3.1 / §4.1 / §4.2 / §5.1 / §8 — remove the `@fulbright.edu.vn` domain lock; replace with open Google sign-in + student ID and course code for FUV courses (D19, D20).
+Done 2026-10-23: `feasibility_report.md` v4.0 reflects D1–D27 (open sign-in, give-to-get pool, slide baseline and Question Generator as Must-Have, LLM grading, no TA badges, solo developer, 4-course pilot, Gantt markers).

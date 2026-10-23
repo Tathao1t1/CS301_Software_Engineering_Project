@@ -1,6 +1,6 @@
 # Project Delegate: Handoff Context
 
-A single file to bring a new Claude account, session or machine up to speed on this project. Written 2026-10-23. Read this first, then `CLAUDE.md` and `decisions.md`.
+A single file to bring a new Claude account, session or machine up to speed on this project. Written 2026-10-23. Read this first, then `CLAUDE.md` and `docs/planning/decisions.md`.
 
 ## 1. What the project is
 
@@ -15,9 +15,9 @@ Status: **pre-development planning**. No application code exists yet. Sprint 1 b
 
 ## 2. People and working context
 
-- **The user works solo** as of 2026-10-14. The "2-person team" (Member 1 / Member 2, generalist vs AI specialist) in `CLAUDE.md`, `decisions.md` and `feasibility_report.md` is **obsolete**. Don't propose splitting work by member or "agreeing with a teammate". Scope sized for two people may need cutting. Deep-module boundaries are still a design goal, now for maintainability.
+- **The user works solo** as of 2026-10-14 (D27). The old "2-person team" (Member 1 / Member 2, generalist vs AI specialist) is **obsolete**; the docs were updated on 2026-10-23. Don't propose splitting work by member or "agreeing with a teammate". Scope sized for two people may need cutting. Deep-module boundaries are still a design goal, now for maintainability.
 - GitHub: `https://github.com/Tathao1t1/CS301_Software_Engineering_Project.git` (branch `main`).
-- A professor advises on the project. Slide use needs professor approval per course.
+- A professor advises on the project. Slide use is approved for all 4 demo courses (D28, 2026-10-23).
 
 ## 3. File map
 
@@ -25,14 +25,14 @@ Repo root: `/Users/ttt/Software_Engineering_Project_v1/`
 
 | File | What it holds |
 |---|---|
-| `CLAUDE.md` | Instructions for Claude: stack, architecture, key decisions, open questions. Loaded automatically. |
-| `decisions.md` | **Source of truth.** Decisions log D1–D26, open questions, and the report sections still to update. Overrides `feasibility_report.md`. |
-| `feasibility_report.md` | Original full spec: MoSCoW scope, GCP architecture, SM-2 spec, 12-week sprint plan, risk register, budget. Partly outdated (see `decisions.md`, "Report sections to update"). |
-| `architecture.md` | Architecture sketch: layered style with a modular domain layer, main components, module interfaces and table ownership, the grading request path, local vs cloud setup, quality goals, alternatives, risks. |
-| `use_cases.md` | Use case diagrams and descriptions: UC1 Review due items, UC2 Join university course, UC3 Write own Q&A. |
-| `UML_diagram.md` | Use case, sequence (review due items), data flow (levels 0 and 1) and state (one item in a learner's schedule) diagrams. |
-| `diagram.md` | Mermaid concept diagram of the personal vs community revision flow. |
-| `diagrams/*.svg` | SVGs embedded by the docs: `architecture.svg`, `architecture_modules.svg`, `use_cases.svg`, `use_case_1..4_*.svg`, `sequence_1_review.svg`, `dfd_0_context.svg`, `dfd_1_level1.svg`, `state_1_item.svg`. |
+| `CLAUDE.md` (repo root) | Instructions for Claude: stack, architecture, key decisions, open questions. Loaded automatically. |
+| `docs/planning/decisions.md` | **Source of truth.** Decisions log D1–D28 and open questions. Overrides `feasibility_report.md`. |
+| `docs/planning/feasibility_report.md` | Original full spec: MoSCoW scope, GCP architecture, SM-2 spec, 12-week sprint plan, risk register, budget. Updated to v4.0 on 2026-10-23 to match D1–D27. |
+| `docs/design/architecture.md` | Architecture sketch: layered style with a modular domain layer, main components, module interfaces and table ownership, the grading request path, local vs cloud setup, quality goals, alternatives, risks. |
+| `docs/design/use_cases.md` | Use case diagrams and descriptions: UC1 Review due items, UC2 Join university course, UC3 Write own Q&A, UC4 Add new item. Diagram *n* matches UC*n*. |
+| `docs/design/UML_diagram.md` | Sequence (review due items), data flow (levels 0 and 1, with Gemini as an external entity) and state (one item in a learner's schedule, D23 outcomes) diagrams. Links to `use_cases.md` for the use case diagrams. |
+| `docs/design/concept_diagram.md` | Mermaid concept diagram of the personal vs community revision flow. |
+| `docs/design/diagrams/*.svg` | SVGs embedded by the docs: `architecture.svg`, `architecture_modules.svg`, `use_cases.svg`, `use_case_1_review.svg`, `use_case_2_join.svg`, `use_case_3_write_qa.svg`, `use_case_4_add_item.svg`, `sequence_1_review.svg`, `dfd_0_context.svg`, `dfd_1_level1.svg`, `state_1_item.svg`. |
 | `prototype/index.html` | Throwaway single-file UX prototype of the use cases, the D22–D23 grading flow and the community pool. No backend, mock data, state in `localStorage`. Open it directly in a browser. Values marked `PLACEHOLDER` are not decisions. The real UI must be designed properly, not copied from it. |
 | `.gitignore` | Already covers secrets, Python/Node builds, Firebase, Docker data, and `slides/` + `seed_data/raw/` (course slides stay out of git). |
 
@@ -62,12 +62,12 @@ Auth: Firebase Authentication, Google OAuth, any Google account
 - **Frontend:** React + TypeScript (Vite), TanStack Table v8, TailwindCSS, KaTeX. Types generated from FastAPI's OpenAPI spec using `openapi-typescript`.
 - **Backend:** Python + FastAPI, a single service (D18). Libraries: `rapidfuzz`, `python-pptx` / PyMuPDF, Gemini SDK. No scikit-learn (cold starts). Cluster near-duplicates with pgvector nearest-neighbour queries.
 - **Data model:** `Course → Topic → RevisionItem`. One unified `RevisionItem` covers both vocabulary and exam concepts; don't split them into separate subsystems.
-- **Phases:** Sprints 1–2 run locally only (`docker compose`: Postgres + backend + React, $0). From Sprint 3 (week 5) the app deploys to GCP at about $12–18/month on faculty credits. **Don't provision Cloud SQL before Sprint 3.**
+- **Phases:** Sprints 1–2 run locally only (`docker compose`: Postgres + backend + React, $0). From Sprint 3 (week 5) the app deploys to GCP at about $11–16/month for infrastructure plus about $5–20/month for Gemini grading (D26), on faculty credits. **Don't provision Cloud SQL before Sprint 3.**
 
 ## 6. Key decisions (summary of `decisions.md`)
 
 - **Sharing (D1–D7):** give-to-get; all-or-nothing per course; the pool is all sharing learners in the same course. Others see *that* you revise an item, never *how well*. Mastery data is used only in the background, and only from learners who share. The pool is consolidated: near-duplicates are clustered and ranked by importance + gap.
-- **Slide baseline (D8–D12):** slide items are always in the pool (needs professor approval). Each item has a strict slide citation (`source_slide` + verbatim quote, rejected if the quote isn't on the slide). The UI shows "From Lecture N, slide M". Lecture-only slides are skipped. No TA verification; quality control is citation + reports + votes. Reported items get "grounded" (meaning still open).
+- **Slide baseline (D8–D12):** slide items are always in the pool (professor approval obtained, D28). Each item has a strict slide citation (`source_slide` + verbatim quote, rejected if the quote isn't on the slide). The UI shows "From Lecture N, slide M". Lecture-only slides are skipped. No TA verification; quality control is citation + reports + votes. Reported items get "grounded" (meaning still open).
 - **Learning flow (D13–D15, D22–D23, D25):**
   - Write first, then compare. The step can be skipped at no cost.
   - Short-answer items only.
@@ -79,6 +79,7 @@ Auth: Firebase Authentication, Google OAuth, any Google account
   - Any Google account, no domain lock.
   - To join a university course, the learner enters a university code (`FUV`), a self-declared student ID and a course catalogue code (e.g. `CS201`). Access is honour-based; the code isn't a secret.
   - Never show a student ID to other learners.
+- **Team (D27):** solo developer since 2026-10-14.
 - **Scope (D16–D17, D26):** 4 demo courses (DSA, Computer Organization, Principles of Economics 1, Intro to Psychology). Pilot this semester before finals, capped at about 50 learners. Gemini free tier for development with test data only; Vertex AI on faculty credits for real students.
 
 ## 7. Open questions and backlog
@@ -93,9 +94,9 @@ Open questions (the full list is in `decisions.md`; don't assume answers):
 - Consent text (Decree 13/2023).
 - What the student ID is used for.
 - Pilot start week.
-- Professor approvals for 4 courses.
 - Named vs counted revising presence.
-- Gap-analysis ownership. With a solo developer this is now just a module-boundary question.
+- Gap-analysis module boundary (Review Engine vs Courses & Content).
+- Mastery threshold for the Mastered state.
 
 Backlog wanted after the basic prototype (user, 2026-10-16):
 
@@ -105,20 +106,16 @@ Backlog wanted after the basic prototype (user, 2026-10-16):
 
 ## 8. Current state of work (2026-10-23)
 
-- Commits: `f1e4535` (docs, architecture, decisions, diagrams), `98880a5` (UX prototype + use-case docs).
-- **Uncommitted work:**
-  - Modified: `CLAUDE.md`, `UML_diagram.md`, `decisions.md`, `diagrams/sequence_1_review.svg`, `prototype/index.html`, `use_cases.md`.
-  - Untracked: `architecture.md`, `diagrams/architecture.svg`, `diagrams/architecture_modules.svg`.
-  - Commit these before switching machines.
+- Commits: `f1e4535` (docs, decisions, diagrams), `98880a5` (UX prototype), `0baa107` (architecture), `2daa9f5` (this handoff file), then a consistency pass across all docs and diagrams.
 - Next likely steps:
-  - Update `feasibility_report.md` per the "Report sections to update" list.
-  - Update the docs that still describe the 2-person team.
   - Resolve the open questions.
   - Scaffold the local Docker stack (Sprint 1–2), then add build/test/run commands to `CLAUDE.md`.
+  - The sprint plan in `feasibility_report.md` §6 is behind: Sprint 2 is under way and the local walking skeleton is not built yet.
 
 ## 9. Conventions for Claude
 
-- Treat `decisions.md` as authoritative. Add new decisions there as D27, D28 and so on, with a date.
+- Treat `decisions.md` as authoritative. Add new decisions there as D29, D30 and so on, with a date.
 - Keep `CLAUDE.md` in sync when decisions change.
-- Diagrams are SVG files in `diagrams/`, embedded from the markdown docs.
+- Diagrams are SVG files in `docs/design/diagrams/`, embedded from the design docs with relative `diagrams/…` links, so keep the folder next to them.
+- Docs are grouped under `docs/`: `planning/` (decisions, feasibility report), `design/` (use cases, UML, architecture, diagrams), `handoff/` (this file). `CLAUDE.md` stays at the repo root.
 - Never commit slides, secrets or service-account keys.

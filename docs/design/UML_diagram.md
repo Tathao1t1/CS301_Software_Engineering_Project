@@ -1,61 +1,12 @@
+# UML and Data Flow Diagrams
+
+Use case, sequence, data flow and state diagrams for the Revision Platform.
+
 # UML Use Case Diagrams
 
-One combined diagram, then one diagram per use case, each with its `includes` / `extends` relationships (CS301 Lecture 6, slide 17). Based on `decisions.md` D13, D19–D21.
-
-Reading the diagrams:
-
-- Solid line: an actor takes part in a use case.
-- Dashed arrow `«includes»`: base → the step it always performs.
-- Dashed arrow `«extends»`: optional or exceptional behaviour → the base it sometimes adds to.
-- Hollow-triangle arrow: generalization. An FUV Student is a Learner, so they can do everything a Learner can.
-- The box is the system boundary; actors sit outside it.
-
-## Combined diagram
+The use case diagrams and their written descriptions (UC1–UC4) live in `use_cases.md`, so there is one copy to keep up to date. The combined diagram:
 
 ![Use case diagram for the Revision Platform](diagrams/use_cases.svg)
-
-## 1. Review due items
-
-![Use case diagram: Review due items](diagrams/use_case_1_review.svg)
-
-| Element | Why |
-|---|---|
-| Learner | Anyone signed in, FUV or not (D19). |
-| Google Sign-In | A secondary actor: another system the platform talks to. |
-| includes Authenticate | Reviewing is never possible without being signed in; the schedule is stored per user. |
-| Override verdict extends | Happens only when the learner disagrees with the automatic grade: "I was right" discards the system's verdict. |
-| Report wrong items extends | Happens only when the learner spots an error in an item. |
-
-## 2. Add new item
-
-![Use case diagram: Add new item](diagrams/use_case_2_add_item.svg)
-
-| Element | Why |
-|---|---|
-| Learner | Anyone signed in can add items to their own set, FUV or not (D19). |
-| Add new item | One task: enter a vocabulary word and its definition. Both fields are steps inside the use case, not separate use cases. |
-| includes Authenticate | The item is saved to the signed-in learner's personal set. |
-
-## 3. Join FUV course
-
-![Use case diagram: Join FUV course](diagrams/use_case_3_join.svg)
-
-| Element | Why |
-|---|---|
-| FUV Student | A more specific role than Learner: someone taking an FUV course. |
-| Join FUV course | One task: enter the details that identify the course. These are steps inside the use case, not separate use cases (D20, D21). |
-| includes Authenticate | The enrolment is attached to the signed-in account. |
-| Unknown course code & professor extends | The exception path, when the course code and professor match no course. |
-
-## 4. Write own Q&A for a topic
-
-![Use case diagram: Write own Q&A for a topic](diagrams/use_case_4_write_qa.svg)
-
-| Element | Why |
-|---|---|
-| Write own Q&A for a topic | The write-first step: the student writes their own items before seeing slide-derived ones (D13). |
-| includes View Q&A based on course slides | After writing, the app always shows the slide-derived Q&A, including the points the student's own items missed (D13). |
-| Skip writing own Q&A extends | Optional: the student may skip, at no cost (D14). |
 
 ---
 
@@ -125,15 +76,17 @@ The whole platform as a single process, showing only what crosses its boundary.
 
 The single process opened up into five. Processes 2.0–5.0 are the four use cases; 1.0 is the Authenticate step they all include.
 
+Gemini appears as an external entity because it grades every typed answer (D22). Slide-derived items in D3 are written by the Question Generator, an offline batch job outside the four use cases, so it is left off both levels.
+
 ![Level 1 data flow diagram](diagrams/dfd_1_level1.svg)
 
 | Process | Data in | Data out |
 |---|---|---|
 | 1.0 Authenticate | Sign-in request from the Learner; ID token from Google Sign-In. | Signed-in session to the Learner; user account to D1. |
-| 2.0 Join FUV course | Student ID and course code from the Learner; the matching course from D2. | Enrolment to D2; course topics to the Learner. |
+| 2.0 Join university course | University code, course code and student ID from the Learner (D24); the matching course from D2. | Enrolment to D2; course topics to the Learner. |
 | 3.0 Add new item | Vocabulary and definition from the Learner. | New item to D3. |
 | 4.0 Write own Q&A | Own questions and answers from the Learner; slide-based Q&A from D3. | Own items to D3; slide-based Q&A and missed points to the Learner. |
-| 5.0 Review due items | Due items from D4; question and answer from D3; typed answer and self-rating from the Learner. | Question, answer and similarity grade to the Learner; new due date and review record to D4. |
+| 5.0 Review due items | Due items from D4; question and target answer from D3; typed answer, "I was right" override and Hard / Good / Easy rating from the Learner; verdict from Gemini. | Typed answer and target answer to Gemini; question, verdict and target answer to the Learner; new due date and review record to D4. |
 
 | Data store | Holds |
 |---|---|
@@ -169,13 +122,12 @@ Reading the diagram:
 
 | Event | Effect |
 |---|---|
-| First self-rating | The schedule is created and the item moves to Learning, whatever the rating. |
-| Rating 3 (confidently recall) | The interval gets longer. In Learning, once it reaches the threshold the item moves to Mastered. |
-| Rating 1 or 2 (no idea / cannot recall yet) | The interval resets to 1 day. A Mastered item drops back to Learning. |
+| First review | The schedule is created and the item moves to Learning, whatever the outcome. |
+| Correct + rating | The verdict is Correct (from Gemini, or by "I was right") and the learner rates Hard, Good or Easy: SM-2 quality 3, 4 or 5 (D23). The interval gets longer. In Learning, once it reaches the threshold the item moves to Mastered. |
+| Not quite | SM-2 quality 2, no rating (D23). The interval resets to 1 day. A Mastered item drops back to Learning. |
 
-The self-ratings are the three options from the sequence diagram. An item can also be removed from the learner's set in any state; that is left off the diagram.
+The outcomes are the ones from the sequence diagram. An item can also be removed from the learner's set in any state; that is left off the diagram.
 
-Not yet decided, shown as placeholders:
+Not yet decided, shown as a placeholder:
 
-- **The mastery threshold.** Nothing defines how long the interval must be before an item counts as Mastered.
-- **Whether rating 2 resets the interval.** The diagram assumes it does, because the learner could not recall the answer. The mapping from the three ratings onto SM-2's 0–5 score is still open in `decisions.md`.
+- **The mastery threshold.** Nothing defines how long the interval must be before an item counts as Mastered (open question in `decisions.md`).
