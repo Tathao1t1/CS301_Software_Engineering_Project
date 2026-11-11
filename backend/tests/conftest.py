@@ -1,0 +1,63 @@
+"""Test setup: a separate `<name>_test` database, migrated once, rolled back after each test.
+
+Tests never touch the development database. The test database lives on the same
+PostgreSQL server and is created on first use.
+"""
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import create_engine, make_url, text
+
+# Point the app at the test database before anything imports app.config.
+_dev_url = make_url(os.environ["DATABASE_URL"])
+_test_url = _dev_url.set(database=f"{_dev_url.database}_test")
+os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
+
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.infra.db import engine, get_session
+from app.main import app
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _migrated_test_database() -> None:
+    """Create the test database if it is missing and bring it to the latest migration."""
+    admin = create_engine(_dev_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        exists = connection.scalar(
+            text("SELECT 1 FROM pg_database WHERE datname = :name"),
+            {"name": _test_url.database},
+        )
+        if not exists:
+            connection.execute(text(f'CREATE DATABASE "{_test_url.database}"'))
+    admin.dispose()
+
+    command.upgrade(Config("alembic.ini"), "head")
+
+
+@pytest.fixture
+def session() -> Iterator[Session]:
+    """A database session whose changes are rolled back when the test ends.
+
+    The session runs inside an outer transaction; commits made by the code under test
+    become savepoints, so nothing reaches the database.
+    """
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        with Session(connection, join_transaction_mode="create_savepoint") as db_session:
+            yield db_session
+        transaction.rollback()
+
+
+@pytest.fixture
+def client(session: Session) -> Iterator[TestClient]:
+    """An API client whose requests use the rolled-back test session."""
+    app.dependency_overrides[get_session] = lambda: session
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()

@@ -36,6 +36,15 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | D23 | **The learner rates recall difficulty, not correctness.** Only after a Correct verdict (including an override), the learner picks **Hard / Good / Easy**. A "Not quite" verdict needs no rating. SM-2 quality: Not quite → q = 2 (interval resets); Hard / Good / Easy → q = 3 / 4 / 5. Replaces the prototype's 3-point self-rating (flow B) and its fixed verdict → q mapping (flow A). | 2026-10-14 |
 | D25 | **Review starts with the due list.** Opening Review shows the items that are due, grouped by course topic or set, before any question. The learner can review everything due or one group. | 2026-10-14 |
 
+## Data model & grading details
+
+| # | Decision | Date |
+|---|---|---|
+| D29 | **Item ownership.** A revision item has an **author** (the learner who wrote it; empty for slide-derived items) and an **optional topic** (empty for personal items outside any course, e.g. vocabulary added in UC4). A separate table links each learner to the items in their personal set; review state hangs off that link. `Course → Topic → RevisionItem` still holds for course items. | 2026-11-11 |
+| D30 | **Exact-match shortcut.** If the typed answer equals the target answer after normalising (Unicode NFC, case-folding, trimming and collapsing whitespace, unifying quote and dash variants, dropping trailing punctuation), the verdict is Correct without calling Gemini. A mismatch never means Not quite; it only means "ask Gemini". Diacritics and internal punctuation are kept. No fuzzy (`rapidfuzz`) threshold in the first version. | 2026-11-11 |
+| D31 | **Grader fallback.** When Gemini times out or is unavailable, the app shows the target answer and the learner marks their own answer right or wrong; the flow then continues as in D23. The review log records that the verdict was self-marked. | 2026-11-11 |
+| D32 | **Abandoned verdicts.** If the learner leaves after the verdict but before the outcome is recorded, the schedule is unchanged and the item stays due; the pending review-log entry is ignored. | 2026-11-11 |
+
 ## Scope & schedule
 
 | # | Decision | Date |
@@ -70,7 +79,7 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 - **"Ground the wrong items" (D12):** does a reported item get hidden from everyone, flagged with a warning, or hidden only after N reports? Who un-grounds it?
 - **Pilot timing (D17):** spaced repetition needs weeks to show anything; a pilot only just before finals leaves no time to iterate or measure. Target start week?
 - **Gap-analysis module boundary (D27):** proposed — the Review Engine computes coverage over opaque groups of item IDs (`gap_signals`); Courses & Content owns syllabus → concepts and item ↔ concept links. Not yet confirmed.
-- **LLM grading details (D22):** what the grader sees (target answer only, or also the slide quote), how strict it is on partial answers, a fallback when Gemini is slow or unavailable, and whether exact or near-exact matches skip the LLM (`rapidfuzz`) to save cost and latency.
+- **LLM grading details (D22):** what the grader sees (target answer only, or also the slide quote) and how strict it is on partial answers. *(Fallback and exact-match shortcut resolved by D30–D31.)*
 - **Named vs counted** revising presence (D3).
 - **Private items** under all-or-nothing sharing — allowed or not?
 - **Turning sharing off** — what happens to own items in the pool and to others' forks.

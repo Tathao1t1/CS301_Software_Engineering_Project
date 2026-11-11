@@ -4,7 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-This is a **pre-development planning repository**. No application code exists yet. Development is scheduled to begin Sprint 1 (week of 2026-10-01). Update this file with build/test/run commands once the stack is scaffolded.
+**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. No domain code yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator → write-first and minimal pool).
+
+## Commands
+
+Backend and database run in Docker (OrbStack must be running); the frontend runs on the host.
+
+```bash
+docker compose up -d --build              # db on host port 5433, backend on http://localhost:8000 (auto-reload, migrates on start)
+docker compose exec backend pytest -q     # all tests
+docker compose exec backend pytest -q tests/test_health.py::test_health_reports_database_ok   # one test
+docker compose exec backend ruff check .  # lint
+docker compose exec backend alembic revision -m "message"   # new migration (hand-written; file name = <rev>_<slug>.py)
+
+cd frontend
+npm run dev        # http://localhost:5173, proxies /api to the backend
+npm run gen:api    # regenerate src/api/schema.d.ts from the running backend; run after any route or model change
+npm run build      # type-check + bundle
+npm run lint       # oxlint
+```
+
+- `uv` is not installed on the host; Python tooling runs inside the `backend` container. After changing `pyproject.toml`, rebuild the image.
+- Tests use a separate `revision_test` database, created and migrated automatically; each test runs in a transaction that is rolled back. Use the `client` and `session` fixtures from `backend/tests/conftest.py`.
+- `openapi-typescript` is run through `npx` (pinned in the `gen:api` script), not installed, because it needs TypeScript 5 and the frontend uses TypeScript 7. `src/api/schema.d.ts` is generated but committed.
+- All backend routes live under `/api`.
+
+## Code layout
+
+- `backend/app/api/` — routes and dependencies (API layer); `backend/app/modules/{courses,review,pool,generator}/` — domain modules; `backend/app/infra/` — database, later the Gemini client; `backend/migrations/` — Alembic.
+- `frontend/src/api/` — typed client (`openapi-fetch`) and generated schema.
 
 ## What This Project Is
 
@@ -49,9 +77,12 @@ Auth: Firebase Authentication, Google OAuth, any Google account (no domain lock)
 **Grading & SM-2 quality (D22–D23):**
 - Correctness is decided by an LLM (Gemini) grading the typed answer against the target answer → Correct / Not quite. The learner can override "Not quite" with "I was right".
 - The learner rates recall difficulty only after a Correct verdict: Hard / Good / Easy → q = 3 / 4 / 5. Not quite → q = 2, no rating.
-- Grader inputs, strictness, fallback, and whether `rapidfuzz` short-circuits exact matches are still open.
+- Exact-match shortcut (D30): if the normalised typed answer equals the normalised target, return Correct without calling Gemini. A mismatch only means "ask Gemini". No fuzzy threshold.
+- Fallback (D31): on Gemini timeout, show the target answer and let the learner self-mark; log it as self-marked.
+- Abandoned verdicts (D32): no outcome recorded → schedule unchanged, item stays due.
+- Grader inputs and strictness are still open.
 
-**Data model hierarchy:** `Course → Topic → RevisionItem` (polymorphic on `format`: vocabulary or exam concept)
+**Data model hierarchy:** `Course → Topic → RevisionItem` (polymorphic on `format`: vocabulary or exam concept). An item has an author (null for slide-derived) and an optional topic (null for personal items outside a course); a separate table links learners to the items in their set (D29).
 
 ## Feature Decisions
 
@@ -86,7 +117,7 @@ Summarised from `docs/planning/decisions.md`, which is the source of truth and o
 - Pilot with real students this semester, before final exams.
 - Pilot capped at about 50 learners to keep LLM cost predictable; Gemini stays the grader — free tier for development with test data only, Vertex AI on faculty credits for real students (D26).
 
-**Still open (do not assume an answer):** LLM grading details (grader inputs, strictness, fallback, `rapidfuzz` shortcut); meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; consent text for background use of mastery data (Decree 13/2023); where gap analysis sits between the Review Engine and Courses & Content modules; the mastery threshold for the Mastered state.
+**Still open (do not assume an answer):** LLM grading details (grader inputs, strictness); meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; consent text for background use of mastery data (Decree 13/2023); where gap analysis sits between the Review Engine and Courses & Content modules; the mastery threshold for the Mastered state.
 
 ## Development Phases
 
