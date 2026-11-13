@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { ItemsPage } from './items/ItemsPage'
 
 type Health = components['schemas']['Health']
 
@@ -20,14 +21,15 @@ function App() {
   }, [])
 
   return (
-    <main className="mx-auto max-w-xl p-8">
+    <main className="mx-auto max-w-3xl p-8">
       <h1 className="text-2xl font-semibold">Revision Platform</h1>
-      <p className="mt-4" role="status">
+      <p className="mt-2 text-sm text-gray-600" role="status">
         {state.kind === 'loading' && 'Checking the backend…'}
         {state.kind === 'ok' &&
           `Backend: ${state.health.status} · Database: ${state.health.database}`}
         {state.kind === 'error' && 'Backend not reachable. Is `docker compose up` running?'}
       </p>
+      {state.kind === 'ok' && <ItemsPage />}
     </main>
   )
 }

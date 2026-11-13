@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. No domain code yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator; then write-first and a minimal pool only if time allows, D35).
+**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. The items slice (D45) is built: personal items can be added, listed, edited and removed (`/api/items`), and the courses and topics are seeded. No review loop yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator; then write-first and a minimal pool only if time allows, D35).
 
 ## Commands
 
@@ -16,6 +16,7 @@ docker compose exec backend pytest -q     # all tests
 docker compose exec backend pytest -q tests/test_health.py::test_health_reports_database_ok   # one test
 docker compose exec backend ruff check .  # lint
 docker compose exec backend alembic revision -m "message"   # new migration (hand-written; file name = <rev>_<slug>.py)
+docker compose exec backend python -m app.modules.courses.seed   # create the pilot courses and topics (safe to re-run; names are still PLACEHOLDER)
 
 cd frontend
 npm run dev        # http://localhost:5173, proxies /api to the backend
@@ -28,11 +29,13 @@ npm run lint       # oxlint
 - Tests use a separate `revision_test` database, created and migrated automatically; each test runs in a transaction that is rolled back. Use the `client` and `session` fixtures from `backend/tests/conftest.py`.
 - `openapi-typescript` is run through `npx` (pinned in the `gen:api` script), not installed, because it needs TypeScript 5 and the frontend uses TypeScript 7. `src/api/schema.d.ts` is generated but committed.
 - All backend routes live under `/api`.
+- No real sign-in yet: `get_current_user` in `backend/app/api/deps.py` is a stub that acts as the user named by `AUTH_STUB_UID` (set in `docker-compose.yml`, and to `test-user` in tests). Without the variable every user route returns 401.
 
 ## Code layout
 
 - `backend/app/api/` — routes and dependencies (API layer); `backend/app/modules/{courses,review,pool,generator}/` — domain modules; `backend/app/infra/` — database, later the Gemini client; `backend/migrations/` — Alembic.
 - `frontend/src/api/` — typed client (`openapi-fetch`) and generated schema.
+- **Module rule (D52, professor's advice):** a feature change should need edits in one or two modules, not many. Each module owns its tables and exposes a small interface; other modules call the interface and never query those tables. Courses & Content owns `courses`, `topics`, `revision_items` and `learner_items` (set membership); the Review Engine owns review state and the review log. If a routine change would touch three or more modules, rethink the boundary before writing code.
 
 ## What This Project Is
 

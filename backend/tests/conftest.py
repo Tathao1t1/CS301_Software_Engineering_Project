@@ -14,6 +14,8 @@ from sqlalchemy import create_engine, make_url, text
 _dev_url = make_url(os.environ["DATABASE_URL"])
 _test_url = _dev_url.set(database=f"{_dev_url.database}_test")
 os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
+# Requests in tests act as this stub user (D41).
+os.environ["AUTH_STUB_UID"] = "test-user"
 
 from alembic import command
 from alembic.config import Config

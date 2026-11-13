@@ -77,6 +77,7 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | # | Decision | Date |
 |---|---|---|
 | D27 | **Solo development.** The project is built by one developer; the Member 1 / Member 2 split (generalist vs AI specialist) no longer applies. Module boundaries stay as a design goal for maintainability, not for dividing work. Scope sized for two people may need cutting. | 2026-10-14 |
+| D52 | **Changes stay inside one or two modules** (professor's advice). Modules and features are built so that changing or updating a feature means editing one or two modules, not many. In practice: each module owns its tables and hides its rules behind a small interface; other modules call that interface and never query its tables. Set membership (`learner_items`) belongs to Courses & Content; review state and the review log belong to the Review Engine, one state row per `learner_items` row (D29). When a design would force a routine change to touch three or more modules, treat that as a sign the boundary is wrong. | 2026-11-13 |
 
 ## Tech stack
 

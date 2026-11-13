@@ -1,0 +1,65 @@
+"""Tables owned by Courses & Content. No other module queries them (D52).
+
+User IDs are plain columns here: the users table belongs to the API layer, and the
+foreign keys exist in the database (migration 0002), not in these models.
+"""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import ForeignKey, Text, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.infra.db import Base
+
+_new_id = text("gen_random_uuid()")
+_now = text("now()")
+
+
+class Course(Base):
+    __tablename__ = "courses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
+    university_code: Mapped[str] = mapped_column(Text)
+    course_code: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+
+
+class Topic(Base):
+    __tablename__ = "topics"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)
+    position: Mapped[int]
+
+
+class RevisionItem(Base):
+    """One model for vocabulary cards and exam questions; `format` is only a label (D45)."""
+
+    __tablename__ = "revision_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
+    format: Mapped[str] = mapped_column(Text)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[uuid.UUID | None]
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    source_lecture: Mapped[int | None]
+    source_slide: Mapped[int | None]
+    source_quote: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=_now)
+    updated_at: Mapped[datetime] = mapped_column(server_default=_now)
+
+
+class LearnerItem(Base):
+    """An item in a learner's personal set (D29). Review state hangs off this row."""
+
+    __tablename__ = "learner_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
+    user_id: Mapped[uuid.UUID]
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("revision_items.id", ondelete="CASCADE")
+    )
+    added_at: Mapped[datetime] = mapped_column(server_default=_now)
