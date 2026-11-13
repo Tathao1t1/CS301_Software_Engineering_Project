@@ -44,14 +44,33 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 | D30 | **Exact-match shortcut.** If the typed answer equals the target answer after normalising (Unicode NFC, case-folding, trimming and collapsing whitespace, unifying quote and dash variants, dropping trailing punctuation), the verdict is Correct without calling Gemini. A mismatch never means Not quite; it only means "ask Gemini". Diacritics and internal punctuation are kept. No fuzzy (`rapidfuzz`) threshold in the first version. | 2026-11-11 |
 | D31 | **Grader fallback.** When Gemini times out or is unavailable, the app shows the target answer and the learner marks their own answer right or wrong; the flow then continues as in D23. The review log records that the verdict was self-marked. | 2026-11-11 |
 | D32 | **Abandoned verdicts.** If the learner leaves after the verdict but before the outcome is recorded, the schedule is unchanged and the item stays due; the pending review-log entry is ignored. | 2026-11-11 |
+| D38 | **Grader inputs and strictness.** Gemini sees the question, the target answer, the learner's answer and, when the item has one, the slide quote. Verdict is **Correct** when the answer contains every key idea of the target in any wording, **Not quite** when a key idea is missing or wrong. Spelling, grammar and extra correct detail are ignored. The grader returns a one-sentence reason, shown to the learner. Resolves the grading-details open question (D22). | 2026-11-13 |
+| D39 | **Models.** Gemini stays for the deployed app (D26). Grading uses the cheapest Gemini Flash tier; generation uses a stronger Gemini model, since it runs once per course. Both model names are configuration settings behind one grader interface and one generator interface, so another model (e.g. Gemma) can be compared later using the review log. Self-hosting an open model was rejected: a cloud GPU bills per hour and costs far more than per-token calls at pilot scale. Check current prices and model names when the grader slice starts. | 2026-11-13 |
+| D40 | **Grader timeout.** The app waits 8 seconds for Gemini, then switches to the self-marking fallback (D31). No automatic retry. The value is a tunable constant. | 2026-11-13 |
+| D41 | **User ID from the first slice.** All learner data is keyed by a user ID from the items slice onward. Until Firebase auth is built, a development-only stub supplies a fixed test user; the auth slice replaces only the stub. | 2026-11-13 |
+| D42 | **Personal items: one default group.** Personal items outside a course (UC4) go into one default personal group per learner. Named sets (D25 "set") come later. | 2026-11-13 |
+| D43 | **Student ID purpose.** The self-declared student ID (D20) is stored only to count distinct pilot participants and to match feedback to usage. It is never shown to anyone and never used for access. Resolves the student-ID open question. | 2026-11-13 |
+| D44 | **Mastered = interval of 21 days or more.** A display label only; no effect on scheduling. The value is a constant. Resolves the mastery-threshold open question. | 2026-11-13 |
+| D45 | **Items slice scope.** Tables for course, topic, item and the learner–item link (D29); an "add item" form and a "my items" list for personal items; a seed script that creates the courses and their topics. No editing screens for courses or topics. `format` (vocabulary / exam concept) is stored as a label with no difference in behaviour. | 2026-11-13 |
+| D46 | **Editing and removing own items.** A learner can edit the question and answer of an item they wrote; the schedule is kept. Removing an item from their set deletes its review state. | 2026-11-13 |
+| D47 | **Slide-derived items enter a set per topic.** Joining a course adds nothing to the learner's set. The learner starts topics one at a time; a topic's items are added when they start it. An item is due immediately when it enters a set. No daily new-item limit in the first version. | 2026-11-13 |
+| D48 | **Day boundary.** "Due" is decided by calendar date in Vietnam time (Asia/Ho_Chi_Minh) for everyone, not by exact hours or per-learner time zone. | 2026-11-13 |
+| D49 | **Session rules.** Only due items can be reviewed (no "practise anyway" mode). After Not quite the item is due the next day, with no second attempt in the same session. Within the chosen group (D25), items are asked oldest due date first. | 2026-11-13 |
+| D50 | **Review log.** One row per attempt: the learner–item link, the typed answer, the verdict, how it was reached (exact match, Gemini, or self-marked), the grader's reason, whether "I was right" was used, the rating, and the ease factor and interval before and after. The row is created at the verdict with an empty outcome and completed only when the learner presses a button: Hard / Good / Easy after Correct, "Continue" or "I was right" after Not quite. An incomplete row is ignored and the item is asked again as a fresh attempt (extends D32). Typed answers are readable only by that learner and the developer. | 2026-11-13 |
+| D51 | **Ease factor after Not quite.** Not quite (q = 2) resets the interval to 1 day and leaves the ease factor unchanged, as in original SM-2. The EF formula applies only for q ≥ 3. | 2026-11-13 |
 
 ## Scope & schedule
 
 | # | Decision | Date |
 |---|---|---|
-| D16 | Demo courses (4): **Data Structures & Algorithms, Computer Organization, Principles of Economics 1, Introduction to Psychology.** | 2026-10-02 |
+| D16 | Demo courses (4): **Data Structures & Algorithms, Computer Organization, Principles of Economics 1, Introduction to Psychology.** *(Replaced by D36.)* | 2026-10-02 |
 | D17 | Pilot with real students **this semester, before final exams**. | 2026-10-02 |
 | D26 | **Pilot capped at 50 learners; Gemini stays the grader.** The pilot is limited to about 50 learners to keep LLM cost predictable. Grading and question generation stay on Gemini (D22): the Gemini API free tier during development with test data only, Vertex AI on the faculty credits once real students join. Estimated LLM cost for the pilot: about $5–20 a month for grading (up to about $50 in a heavy exam month on a Flash model at 2027 prices) and under $10 one-time to generate the four demo courses. | 2026-10-21 |
+| D33 | **Final exams start 2026-12-21.** The pilot runs in the roughly two weeks before that (target start 2026-12-09), so it is a short usability pilot, not a measurement of long-term retention. Resolves the pilot-timing open question (D17). *(Target date replaced by D37.)* | 2026-11-11 |
+| D34 | **No formal consent text for the class project.** A full Decree 13/2023 consent flow is out of scope. Minimum kept: a short plain-language notice when joining a course, saying that the student ID is stored and that review results are used in the background for sharing learners (D4–D5). | 2026-11-11 |
+| D35 | **Committed scope ends at the generator.** The professor accepts the project stopping at the Sprint 3 or Sprint 4 content of `feasibility_report.md` §6. Committed: items, review loop with SM-2, Gemini grader, auth, GCP deployment (Cloud Run + Cloud SQL), question generator. Built only if time allows: write-first, the community pool and gap ranking. The open questions about the pool do not block the committed scope. | 2026-11-13 |
+| D36 | **Courses (replaces D16).** First courses: **Computer Organization** and **Data Structures & Algorithms**, both approved under D28; the generator is built and checked on these. Possible later additions: Deep Learning and Principles of Economics 1. Introduction to Psychology is dropped. Deep Learning is not covered by D28 and needs its professor's approval before any slide is sent to Gemini. | 2026-11-13 |
+| D37 | **Pilot timing (replaces the date in D33).** The pilot with real students still happens, but the 2026-12-09 target is removed. It starts when sign-in, join course and LLM-graded review of slide-derived and personal items are deployed, without waiting for write-first or the pool; the date is set at that point. Learners are recruited from the developer's friends and classmates; 50 stays a cap (D26), not a target. Finals still start 2026-12-21. | 2026-11-13 |
 
 ## Team
 
@@ -77,16 +96,14 @@ Decisions made during design review. Newest at the bottom. Each entry supersedes
 ## Open questions
 
 - **"Ground the wrong items" (D12):** does a reported item get hidden from everyone, flagged with a warning, or hidden only after N reports? Who un-grounds it?
-- **Pilot timing (D17):** spaced repetition needs weeks to show anything; a pilot only just before finals leaves no time to iterate or measure. Target start week?
 - **Gap-analysis module boundary (D27):** proposed — the Review Engine computes coverage over opaque groups of item IDs (`gap_signals`); Courses & Content owns syllabus → concepts and item ↔ concept links. Not yet confirmed.
-- **LLM grading details (D22):** what the grader sees (target answer only, or also the slide quote) and how strict it is on partial answers. *(Fallback and exact-match shortcut resolved by D30–D31.)*
 - **Named vs counted** revising presence (D3).
 - **Private items** under all-or-nothing sharing — allowed or not?
 - **Turning sharing off** — what happens to own items in the pool and to others' forks.
-- **Consent text** for background use of mastery data (Decree 13/2023).
 - **Minimum cohort size k** before any peer-derived signal is shown.
-- **Mastery threshold:** how long an item's interval must be before it counts as Mastered (state diagram in `UML_diagram.md`).
-- **Student ID (D20):** what is it used for, given it is unverified? Must be covered by the consent text and never shown to other learners.
+- **Deep Learning (D36):** professor approval for its slides; whether items may have a formula as the answer (proposed: formulas allowed in the question, rendered with KaTeX, but the target answer must be words, and the generator skips items whose answer would be a formula or derivation).
+
+All of the above except the Deep Learning question concern the community pool, which is outside the committed scope (D35); they wait until the pool is started.
 
 ## Report sections to update
 

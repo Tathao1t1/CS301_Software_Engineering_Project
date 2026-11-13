@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. No domain code yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator → write-first and minimal pool).
+**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. No domain code yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator; then write-first and a minimal pool only if time allows, D35).
 
 ## Commands
 
@@ -80,7 +80,18 @@ Auth: Firebase Authentication, Google OAuth, any Google account (no domain lock)
 - Exact-match shortcut (D30): if the normalised typed answer equals the normalised target, return Correct without calling Gemini. A mismatch only means "ask Gemini". No fuzzy threshold.
 - Fallback (D31): on Gemini timeout, show the target answer and let the learner self-mark; log it as self-marked.
 - Abandoned verdicts (D32): no outcome recorded → schedule unchanged, item stays due.
-- Grader inputs and strictness are still open.
+- Grader inputs and strictness (D38): Gemini sees the question, target answer, learner's answer and the slide quote when there is one. Correct = every key idea of the target present in any wording; Not quite = a key idea missing or wrong; spelling, grammar and extra correct detail ignored. The grader returns a one-sentence reason shown to the learner.
+- Models (D39): cheapest Gemini Flash tier for grading, a stronger Gemini model for generation; model names are configuration settings behind one grader interface and one generator interface. Timeout is 8 seconds, then the D31 fallback, no retry (D40).
+- Not quite resets the interval to 1 day and leaves EF unchanged; the EF formula applies only for q ≥ 3 (D51).
+
+**Items and review loop (D41–D50):**
+- All learner data is keyed by user ID from the first slice; a development-only stub supplies a fixed test user until Firebase auth is built (D41).
+- Personal items go into one default personal group per learner; no named sets yet (D42). `format` is a stored label with no behaviour difference (D45).
+- Courses and topics are created by a seed script, with no editing screens (D45). A learner can edit their own item (schedule kept) or remove it from their set (review state deleted) (D46).
+- Slide-derived items enter a learner's set per topic, when the learner starts that topic; an item is due immediately on entering a set; no daily new-item limit (D47).
+- "Due" is by calendar date in Asia/Ho_Chi_Minh for everyone (D48). Only due items can be reviewed; no same-session repeat after Not quite; oldest due date first within the chosen group (D49).
+- Review log (D50): one row per attempt with typed answer, verdict, verdict source (exact match / Gemini / self-marked), grader reason, override flag, rating, and EF and interval before and after. The row is created at the verdict with an empty outcome and completed only on a button press (Hard / Good / Easy, Continue, or I was right); incomplete rows are ignored.
+- Mastered = interval of 21 days or more, a display label only (D44).
 
 **Data model hierarchy:** `Course → Topic → RevisionItem` (polymorphic on `format`: vocabulary or exam concept). An item has an author (null for slide-derived) and an optional topic (null for personal items outside a course); a separate table links learners to the items in their set (D29).
 
@@ -112,12 +123,15 @@ Summarised from `docs/planning/decisions.md`, which is the source of truth and o
 - University course access = university code (e.g. `FUV`) + self-declared student ID (unverified) + the course's catalogue code (D24). University code + course code identify the course; they do not restrict access. Public content (e.g. IELTS) needs none of these.
 - Never show a learner's student ID to other learners.
 
-**Scope (D16–D17, D26)**
-- Demo courses (4): Data Structures & Algorithms, Computer Organization, Principles of Economics 1, Introduction to Psychology.
-- Pilot with real students this semester, before final exams.
+**Scope (D17, D26, D35–D37)**
+- Committed scope (D35): items, review loop with SM-2, Gemini grader, auth, GCP deployment, question generator. Write-first, the community pool and gap ranking are built only if time allows.
+- Courses (D36, replaces D16): Computer Organization and Data Structures & Algorithms first. Deep Learning and Principles of Economics 1 are possible later additions; Introduction to Psychology is dropped. Deep Learning is not covered by D28 — do not send its slides to Gemini until its professor approves.
+- Pilot with real students (D37): no fixed date; it starts once sign-in, join course and LLM-graded review are deployed, without waiting for write-first or the pool. Finals start 2026-12-21.
+- The student ID is stored only to count pilot participants and match feedback to usage (D43).
+- No formal consent flow; a short notice at course join covers student ID storage and background use of review results (D34).
 - Pilot capped at about 50 learners to keep LLM cost predictable; Gemini stays the grader — free tier for development with test data only, Vertex AI on faculty credits for real students (D26).
 
-**Still open (do not assume an answer):** LLM grading details (grader inputs, strictness); meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; consent text for background use of mastery data (Decree 13/2023); where gap analysis sits between the Review Engine and Courses & Content modules; the mastery threshold for the Mastered state.
+**Still open (do not assume an answer):** meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; where gap analysis sits between the Review Engine and Courses & Content modules; named vs counted revising presence; for Deep Learning, slide approval and whether an answer may be a formula. All but the Deep Learning question concern the pool, which is outside the committed scope.
 
 ## Development Phases
 
@@ -135,7 +149,7 @@ Do not provision Cloud SQL before Sprint 3 — schema changes daily in early spr
 Markdown docs live under `docs/`, grouped by content:
 
 - `docs/planning/` — what to build and why
-  - `decisions.md` — design decisions log (D1–D28); source of truth, overrides `feasibility_report.md` where they conflict
+  - `decisions.md` — design decisions log (D1–D51); source of truth, overrides `feasibility_report.md` where they conflict
   - `feasibility_report.md` — full spec: MoSCoW scope, GCP architecture, SM-2 spec, sprint plan, risk register
 - `docs/design/` — how it is designed
   - `use_cases.md` — use case diagrams and use case descriptions (UC1 review due items, UC2 join university course, UC3 write own Q&A, UC4 add new item)
