@@ -1,1 +1,119 @@
 @import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* SnowLearning design tokens (from design-reference/src/index.css, direction A "FUV pastel blue").
+   Components use them as var(--sl-…) or through the Tailwind names below. */
+@theme {
+  --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--sl-canvas);
+  --color-surface: var(--sl-surface);
+  --color-surface-subtle: var(--sl-surface-subtle);
+  --color-border-hairline: var(--sl-border);
+  --color-ink: var(--sl-ink);
+  --color-ink-secondary: var(--sl-ink-secondary);
+  --color-ink-muted: var(--sl-ink-muted);
+  --color-accent: var(--sl-accent);
+  --color-accent-hover: var(--sl-accent-hover);
+  --color-accent-soft: var(--sl-accent-soft);
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 24px;
+}
+
+:root {
+  --sl-canvas: #f2f7fd;
+  --sl-surface: #ffffff;
+  --sl-surface-subtle: #e5f0fc;
+  --sl-border: #d2e2f5;
+  --sl-ink: #0f233d;
+  --sl-ink-secondary: #3e5673;
+  --sl-ink-muted: #5c7492;
+  --sl-accent: #9bc5f4;
+  --sl-accent-hover: #83b5ee;
+  --sl-accent-fg: #0d223d;
+  --sl-accent-soft: #dfeefc;
+  --sl-accent-ink: #2b5e98;
+
+  /* Verdicts: calm, never red for a wrong answer */
+  --sl-correct-bg: #ecfdf5;
+  --sl-correct-border: #a7f3d0;
+  --sl-correct-ink: #065f46;
+  --sl-notquite-bg: #fffbeb;
+  --sl-notquite-border: #fde68a;
+  --sl-notquite-ink: #92400e;
+  --sl-timeout-bg: #eaf1fa;
+  --sl-timeout-border: #c4d6ec;
+  --sl-timeout-ink: #2b425e;
+}
+
+.dark {
+  --sl-canvas: #0c1524;
+  --sl-surface: #132035;
+  --sl-surface-subtle: #1b2c47;
+  --sl-border: #283e61;
+  --sl-ink: #eef4fc;
+  --sl-ink-secondary: #c5d6eb;
+  --sl-ink-muted: #8fa7c7;
+  --sl-accent: #93c5fd;
+  --sl-accent-hover: #bae0ff;
+  --sl-accent-fg: #0b192e;
+  --sl-accent-soft: rgba(147, 197, 253, 0.16);
+  --sl-accent-ink: #93c5fd;
+
+  --sl-correct-bg: rgba(16, 185, 129, 0.12);
+  --sl-correct-border: rgba(52, 211, 153, 0.3);
+  --sl-correct-ink: #6ee7b7;
+  --sl-notquite-bg: rgba(245, 158, 11, 0.12);
+  --sl-notquite-border: rgba(251, 191, 36, 0.3);
+  --sl-notquite-ink: #fcd34d;
+  --sl-timeout-bg: rgba(147, 197, 253, 0.1);
+  --sl-timeout-border: rgba(147, 197, 253, 0.24);
+  --sl-timeout-ink: #cbd5e1;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--sl-canvas);
+  color: var(--sl-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--sl-canvas);
+  color: var(--sl-ink);
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.katex-display {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

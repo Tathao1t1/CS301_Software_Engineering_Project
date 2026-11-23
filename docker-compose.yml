@@ -25,14 +25,26 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-revision}:${POSTGRES_PASSWORD:-revision}@db:5432/${POSTGRES_DB:-revision}
       # Development stub user (D41). Never set this in a deployed environment.
       AUTH_STUB_UID: dev-user
+      # Question Generator (D39). Put the key in .env (git-ignored); empty means no Gemini calls.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SLIDES_DIR: /slides
+    # OrbStack's DNS forwarder failed to resolve generativelanguage.googleapis.com on the dev
+    # Mac (2026-11-16) while the host resolved it; public resolvers fix that. Service names
+    # such as `db` are still resolved by Docker.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      # Course slides stay out of git (D28); the generator reads them and writes its output here.
+      - ./slides:/slides
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
         condition: service_healthy
+
 
 volumes:
   pgdata:

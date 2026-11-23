@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Design tokens mapped to Tailwind theme */
+  --color-canvas: var(--sl-canvas);
+  --color-surface: var(--sl-surface);
+  --color-surface-subtle: var(--sl-surface-subtle);
+  --color-border-hairline: var(--sl-border);
+  --color-ink: var(--sl-ink);
+  --color-ink-secondary: var(--sl-ink-secondary);
+  --color-ink-muted: var(--sl-ink-muted);
+  --color-accent: var(--sl-accent);
+  --color-accent-hover: var(--sl-accent-hover);
+  --color-accent-soft: var(--sl-accent-soft);
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 24px;
+}
+
+:root {
+  /* Visual Direction A: FUV Pastel Blue (Default) */
+  --sl-canvas: #F2F7FD;
+  --sl-surface: #FFFFFF;
+  --sl-surface-subtle: #E5F0FC;
+  --sl-border: #D2E2F5;
+  --sl-ink: #0F233D;
+  --sl-ink-secondary: #3E5673;
+  --sl-ink-muted: #5C7492;
+  --sl-accent: #9BC5F4;
+  --sl-accent-hover: #83B5EE;
+  --sl-accent-fg: #0D223D;
+  --sl-accent-soft: #DFEEFC;
+  --sl-accent-ink: #2B5E98;
+
+  /* Verdict semantic tokens (calm, encouraging, WCAG AA) */
+  --sl-correct-bg: #ECFDF5;
+  --sl-correct-border: #A7F3D0;
+  --sl-correct-ink: #065F46;
+  --sl-notquite-bg: #FFFBEB;
+  --sl-notquite-border: #FDE68A;
+  --sl-notquite-ink: #92400E;
+  --sl-timeout-bg: #EAF1FA;
+  --sl-timeout-border: #C4D6EC;
+  --sl-timeout-ink: #2B425E;
+}
+
+:root[data-direction="sage"] {
+  /* Visual Direction B: Warm Paper & Academic Sage */
+  --sl-canvas: #F8F7F4;
+  --sl-surface: #FFFFFF;
+  --sl-surface-subtle: #EFECE6;
+  --sl-border: #E4E0D8;
+  --sl-ink: #1C1917;
+  --sl-ink-secondary: #57534E;
+  --sl-ink-muted: #78716C;
+  --sl-accent: #99D5CE;
+  --sl-accent-hover: #7EC7BE;
+  --sl-accent-fg: #0B2E2B;
+  --sl-accent-soft: #E8F6F4;
+  --sl-accent-ink: #0F766E;
+}
+
+.dark {
+  --sl-canvas: #0C1524;
+  --sl-surface: #132035;
+  --sl-surface-subtle: #1B2C47;
+  --sl-border: #283E61;
+  --sl-ink: #EEF4FC;
+  --sl-ink-secondary: #C5D6EB;
+  --sl-ink-muted: #8FA7C7;
+  --sl-accent: #93C5FD;
+  --sl-accent-hover: #BAE0FF;
+  --sl-accent-fg: #0B192E;
+  --sl-accent-soft: rgba(147, 197, 253, 0.16);
+  --sl-accent-ink: #93C5FD;
+
+  --sl-correct-bg: rgba(16, 185, 129, 0.12);
+  --sl-correct-border: rgba(52, 211, 153, 0.3);
+  --sl-correct-ink: #6EE7B7;
+  --sl-notquite-bg: rgba(245, 158, 11, 0.12);
+  --sl-notquite-border: rgba(251, 191, 36, 0.3);
+  --sl-notquite-ink: #FCD34D;
+  --sl-timeout-bg: rgba(147, 197, 253, 0.1);
+  --sl-timeout-border: rgba(147, 197, 253, 0.24);
+  --sl-timeout-ink: #CBD5E1;
+}
+
+.dark[data-direction="sage"] {
+  --sl-canvas: #121412;
+  --sl-surface: #1A1D1A;
+  --sl-surface-subtle: #242924;
+  --sl-border: #2E352E;
+  --sl-ink: #F5F5F4;
+  --sl-ink-secondary: #D6D3D1;
+  --sl-ink-muted: #A8A29E;
+  --sl-accent: #5EEAD4;
+  --sl-accent-hover: #99F6E4;
+  --sl-accent-fg: #072926;
+  --sl-accent-soft: rgba(94, 234, 212, 0.14);
+  --sl-accent-ink: #5EEAD4;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--sl-canvas);
+  color: var(--sl-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--sl-canvas);
+  color: var(--sl-ink);
+  min-height: 100dvh;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Safe area padding for mobile bottom surfaces */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* KaTeX dark mode legibility & formula spacing */
+.katex-display {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

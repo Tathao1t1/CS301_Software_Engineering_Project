@@ -1,0 +1,212 @@
+"""Turning one topic's documents into checked items.
+
+    build_request  -> read the topic's PDFs into numbered documents and pages
+    ItemGenerator  -> ask a model for candidate items (Gemini in `gemini.py`, fakes in tests)
+    check          -> keep only candidates whose quote is really on the cited page (D9)
+
+Nothing here touches the database; `load` hands accepted items to Courses & Content.
+"""
+
+import unicodedata
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Protocol
+
+from app.modules.generator.extract import MIN_TEXT_CHARS, page_images, page_texts
+from app.modules.generator.manifests import CourseManifest, DocumentKind, TopicSource
+
+FORMATS = ("vocabulary", "exam_concept")
+MIN_QUOTE_CHARS = 12
+MAX_QUOTE_CHARS = 500
+MAX_QUESTION_CHARS = 500
+MAX_ANSWER_CHARS = 300
+
+
+@dataclass(frozen=True)
+class SourcePage:
+    number: int
+    text: str
+    # A picture of the page when its text came from OCR, so the model can read it properly.
+    image: bytes | None = None
+
+
+@dataclass(frozen=True)
+class SourceDocument:
+    # Numbered from 1 within the request; candidates cite documents by this number.
+    number: int
+    file: str
+    title: str
+    kind: DocumentKind
+    pages: tuple[SourcePage, ...]
+
+
+@dataclass(frozen=True)
+class TopicRequest:
+    course_name: str
+    course_code: str
+    topic_name: str
+    documents: tuple[SourceDocument, ...]
+
+    def page(self, document: int, page: int) -> SourcePage | None:
+        for doc in self.documents:
+            if doc.number == document:
+                return next((p for p in doc.pages if p.number == page), None)
+        return None
+
+    def document(self, number: int) -> SourceDocument | None:
+        return next((doc for doc in self.documents if doc.number == number), None)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """An item as the model proposed it, before checking."""
+
+    document: int
+    page: int
+    quote: str
+    question: str
+    answer: str
+    format: str
+
+
+class ItemGenerator(Protocol):
+    """Proposes items for one topic. Model names are configuration (D39)."""
+
+    model_name: str
+
+    def generate(self, request: TopicRequest) -> list[Candidate]: ...
+
+
+class GeneratorUnavailable(Exception):
+    """The model could not be reached or returned something unusable."""
+
+
+def build_request(manifest: CourseManifest, topic: TopicSource, slides_dir: Path) -> TopicRequest:
+    """Read a topic's documents. Near-empty pages and pages already seen in the topic are
+    dropped: the first is mostly bare diagrams and title slides (D10), the second comes from
+    a course posting a lecture both in parts and as a full deck."""
+    folder = slides_dir / manifest.folder
+    seen: set[str] = set()
+    documents = []
+    for doc in topic.documents:
+        pdf = folder / doc.file
+        if not pdf.exists():
+            raise FileNotFoundError(f"Missing course file: {pdf}")
+        kept: list[tuple[int, str, bool]] = []
+        for number, page in enumerate(page_texts(pdf), start=1):
+            key = normalise(page.text)
+            if len(key) < MIN_TEXT_CHARS or key in seen:
+                continue
+            seen.add(key)
+            kept.append((number, page.text, page.ocr))
+        images = page_images(pdf, [number for number, _, ocr in kept if ocr])
+        pages = tuple(SourcePage(number, text, images.get(number)) for number, text, _ in kept)
+        if pages:
+            documents.append(
+                SourceDocument(len(documents) + 1, doc.file, doc.title, doc.kind, pages)
+            )
+    return TopicRequest(manifest.name, manifest.course_code, topic.name, tuple(documents))
+
+
+_PUNCTUATION = str.maketrans(
+    {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"}
+)
+
+
+def normalise(text: str) -> str:
+    """Case, whitespace, curly quotes and dashes ignored; every other character must match."""
+    text = unicodedata.normalize("NFKC", text).translate(_PUNCTUATION)
+    return " ".join(text.lower().split())
+
+
+QUOTE_NOT_ON_PAGE = "quote is not on the cited page (D9)"
+
+
+def rejection_reason(candidate: Candidate, request: TopicRequest) -> str | None:
+    """Why a candidate cannot be kept, or None if it passes."""
+    if candidate.format not in FORMATS:
+        return f"unknown format {candidate.format!r}"
+    if not candidate.question.strip() or not candidate.answer.strip():
+        return "empty question or answer"
+    if len(candidate.question) > MAX_QUESTION_CHARS or len(candidate.answer) > MAX_ANSWER_CHARS:
+        return "question or answer too long for a short-answer item (D15)"
+    page = request.page(candidate.document, candidate.page)
+    if page is None:
+        return f"cites document {candidate.document}, page {candidate.page}, which was not given"
+    quote = normalise(candidate.quote)
+    if not MIN_QUOTE_CHARS <= len(quote) <= MAX_QUOTE_CHARS:
+        return "quote too short or too long"
+    text = normalise(page.text)
+    if quote in text:
+        return None
+    if page.image is not None and _words_in_order(quote.split(), text.split()):
+        return None
+    return QUOTE_NOT_ON_PAGE
+
+
+# OCR reads two-column slides line by line across both columns, so one sentence can come
+# out split around lines of the other column. On OCR pages a quote passes if its words
+# appear on the page in order within a short stretch: every word must still be there.
+MAX_EXTRA_WORDS_FACTOR = 2
+
+
+def _words_in_order(quote: list[str], page: list[str]) -> bool:
+    """True if `quote` is a subsequence of `page` spanning at most about 3x its length."""
+    limit = len(quote) * (1 + MAX_EXTRA_WORDS_FACTOR)
+    for start, word in enumerate(page):
+        if word != quote[0]:
+            continue
+        matched, end = 1, start
+        for position in range(start + 1, min(len(page), start + limit)):
+            if matched == len(quote):
+                break
+            if page[position] == quote[matched]:
+                matched, end = matched + 1, position
+        if matched == len(quote) and end - start < limit:
+            return True
+    return False
+
+
+@dataclass
+class TopicResult:
+    accepted: list[dict] = field(default_factory=list)
+    rejected: list[dict] = field(default_factory=list)
+
+
+def _fix_page(candidate: Candidate, request: TopicRequest) -> Candidate:
+    """Models sometimes cite the slide number printed on a slide, which can be one off from
+    the PDF page. If the quote is not on the cited page but is on the page just before or
+    after, cite the page it is really on. The quote is still checked, on the corrected page."""
+    if rejection_reason(candidate, request) != QUOTE_NOT_ON_PAGE:
+        return candidate
+    for page in (candidate.page - 1, candidate.page + 1):
+        moved = replace(candidate, page=page)
+        if rejection_reason(moved, request) is None:
+            return moved
+    return candidate
+
+
+def check(candidates: list[Candidate], request: TopicRequest) -> TopicResult:
+    """Split candidates into accepted and rejected; a repeated question counts as rejected."""
+    result = TopicResult()
+    questions: set[str] = set()
+    for candidate in (_fix_page(c, request) for c in candidates):
+        doc = request.document(candidate.document)
+        record = {
+            "question": candidate.question.strip(),
+            "answer": candidate.answer.strip(),
+            "format": candidate.format,
+            "document_file": doc.file if doc else None,
+            "document_title": doc.title if doc else None,
+            "page": candidate.page,
+            "quote": candidate.quote.strip(),
+        }
+        reason = rejection_reason(candidate, request)
+        if reason is None and normalise(candidate.question) in questions:
+            reason = "repeats an earlier question"
+        if reason is None:
+            questions.add(normalise(candidate.question))
+            result.accepted.append(record)
+        else:
+            result.rejected.append({**record, "reason": reason})
+    return result

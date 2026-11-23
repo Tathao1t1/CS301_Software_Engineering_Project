@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-**Walking skeleton (slice 0) is in place**, as of 2026-11-11: FastAPI backend with `/api/health`, PostgreSQL + pgvector, Alembic, and a React page that calls the health route through generated types. The items slice (D45) is built: personal items can be added, listed, edited and removed (`/api/items`), and the courses and topics are seeded. No review loop yet. The plan is about two sprints behind `feasibility_report.md` §6; work proceeds in thin vertical slices (items → review loop → Gemini grader → auth and deploy → generator; then write-first and a minimal pool only if time allows, D35).
+As of 2026-11-23, built: personal items under a course topic or the course's General Review (`/api/items`, with `/api/courses` for the picker; every seeded course is offered until join course exists, D56), the review loop with SM-2, a review log and an optional study-first look at the answer (`/api/reviews`, D58), starting a topic from the Courses screen (`/api/topics/{id}/start`, D47), a read-only Study page per topic with its questions and answers as a list or flashcards (`/api/topics/{id}/study`, `src/courses/StudyPage.tsx`, D63), the Question Generator batch job (CS203, CS311 and CS301 topics are real, D57; DSA is a placeholder), and the Gemini grader (`review.GeminiGrader`, on the development free-tier key, D60–D61). Not built: sign-in, joining a course, deployment, Vertex AI for grading (needed before real learners, D26), and topic summaries / mind maps (D63, only if time allows). Work proceeds in thin vertical slices: auth and deploy → join course / start topic; write-first and a minimal pool only if time allows (D35). The plan is about two sprints behind `docs/planning/feasibility_report.md` §6.
 
 ## Commands
 
@@ -16,7 +16,15 @@ docker compose exec backend pytest -q     # all tests
 docker compose exec backend pytest -q tests/test_health.py::test_health_reports_database_ok   # one test
 docker compose exec backend ruff check .  # lint
 docker compose exec backend alembic revision -m "message"   # new migration (hand-written; file name = <rev>_<slug>.py)
-docker compose exec backend python -m app.modules.courses.seed   # create the pilot courses and topics (safe to re-run; names are still PLACEHOLDER)
+docker compose exec backend python -m app.modules.courses.seed   # create the pilot courses and topics, each ending with General Review (safe to re-run)
+docker compose exec -e PYTHONPATH=/app backend python scripts/grader_check.py   # grade the labelled answers in scripts/grader_cases.json with real Gemini; run after changing the grader prompt or model
+
+# Question Generator (course files in slides/<CS203|CS311|CS301>/, git-ignored; GEMINI_API_KEY in .env)
+docker compose exec backend python -m app.modules.generator extract CS203             # read PDFs, OCR image-only slides, cache in slides/*/.text/; no Gemini
+docker compose exec backend python -m app.modules.generator generate CS203 --topic 5  # Gemini -> slides/CS203/generated/NN-topic.json (accepted + rejected)
+docker compose exec backend python -m app.modules.generator recheck CS203             # re-run the checks on stored output after changing them; no Gemini; hand-deleted items stay deleted
+docker compose exec backend python -m app.modules.generator load CS203                # accepted items -> revision_items; skips questions already loaded
+# --topic N is numbered from 1 in manifest order and can be repeated; leave it out to run every topic
 
 cd frontend
 npm run dev        # http://localhost:5173, proxies /api to the backend
@@ -28,137 +36,97 @@ npm run lint       # oxlint
 - `uv` is not installed on the host; Python tooling runs inside the `backend` container. After changing `pyproject.toml`, rebuild the image.
 - Tests use a separate `revision_test` database, created and migrated automatically; each test runs in a transaction that is rolled back. Use the `client` and `session` fixtures from `backend/tests/conftest.py`.
 - `openapi-typescript` is run through `npx` (pinned in the `gen:api` script), not installed, because it needs TypeScript 5 and the frontend uses TypeScript 7. `src/api/schema.d.ts` is generated but committed.
-- All backend routes live under `/api`.
+- The dev database migrates only when the backend container starts. After adding a migration, run `docker compose exec backend alembic upgrade head` (the test database migrates itself).
 - No real sign-in yet: `get_current_user` in `backend/app/api/deps.py` is a stub that acts as the user named by `AUTH_STUB_UID` (set in `docker-compose.yml`, and to `test-user` in tests). Without the variable every user route returns 401.
 
 ## Code layout
 
-- `backend/app/api/` — routes and dependencies (API layer); `backend/app/modules/{courses,review,pool,generator}/` — domain modules; `backend/app/infra/` — database, later the Gemini client; `backend/migrations/` — Alembic.
-- `frontend/src/api/` — typed client (`openapi-fetch`) and generated schema.
-- **Module rule (D52, professor's advice):** a feature change should need edits in one or two modules, not many. Each module owns its tables and exposes a small interface; other modules call the interface and never query those tables. Courses & Content owns `courses`, `topics`, `revision_items` and `learner_items` (set membership); the Review Engine owns review state and the review log. If a routine change would touch three or more modules, rethink the boundary before writing code.
+- `backend/app/api/` — routes (`routes/`, all under `/api`) and dependencies; `backend/app/modules/{courses,review,pool,generator}/` — domain modules (`pool` is an empty placeholder); `backend/app/infra/` — database; `backend/migrations/` — Alembic.
+- `frontend/src/api/` — typed client (`openapi-fetch`) and generated schema; one folder per feature screen (`src/home/`, `src/review/`, `src/courses/`, `src/items/`), wired up in `App.tsx`, which loads the due list and item set and passes them down. There is no router: `App.tsx` switches screens on a `route` state value (`home` / `review` / `courses` / `questions`). Shared UI lives in `src/components/` (shell, logo, toasts, KaTeX `MathText`, class strings in `ui.ts`); date helpers in `src/lib/`.
+- **Design (SnowLearning):** tokens are CSS variables `--sl-*` in `src/index.css` (light, plus `.dark`); style with `bg-[var(--sl-surface)]` etc. and the strings in `components/ui.ts`. `frontend/design-reference/` is the designer's mock-data prototype (not built or linted); port a screen from it when its backend slice exists — its README lists which screens wait for what. Never reuse its in-browser Gemini grading or its logo image.
+- **Module rule (D52, professor's advice):** a feature change should need edits in one or two modules, not many. Each module owns its tables and exposes a small interface; other modules call the interface and never query those tables. Courses & Content owns `courses`, `topics`, `revision_items` and `learner_items` (set membership); the Review Engine owns `review_states` and the review log. If a routine change would touch three or more modules, rethink the boundary before writing code.
+- A module's public interface is its `__init__.py` (re-exports with `__all__`). Callers write `from app.modules import courses, review` and use `courses.add_personal_item(...)`, never importing `models` or `service` from outside the module. The `users` table is owned by the API layer (`backend/app/api/users.py`).
+- Module service functions take a `Session` and do not commit; the route calls `session.commit()` after the service call succeeds. Domain errors are exceptions exported by the module (e.g. `courses.ItemNotInSet`, `review.ItemNotDue`), and routes map them to HTTP status codes.
+
+### Review loop request flow
+
+1. `GET /api/reviews/due` → `review.due_items`: reads the learner's set through `courses.list_set_items`, joins its own `review_states`; an item with no state row is new and due from the day it was added. `today` is `vietnam_today()` (fixed UTC+7).
+2. `POST /api/reviews` → `review.submit_answer`: `peeked` on an item reviewed before means Not quite with source `peeked` (D58); a blank answer ("I don't know") means Not quite with source `skipped` (D59); otherwise exact match first (`grading.normalise`, D30), then the injected `Grader`; `GraderUnavailable` means self-mark (D31). Creates a review log row with an empty outcome. The schedule does not change here.
+3. `POST /api/reviews/{id}/outcome` → `review.record_outcome`: the button pressed (Hard / Good / Easy, Not quite, or `i_was_right`) completes the log row and applies SM-2 (`review/sm2.py`, pure functions, intervals rounded to the nearest day); the state row is created on the first outcome.
+
+The grader is a FastAPI dependency (`get_grader` in `backend/app/api/routes/reviews.py`, cached) returning a `review.Grader` (protocol in `review/grading.py`): `GeminiGrader` (`review/gemini_grader.py`) when `GEMINI_API_KEY` is set, else `NoGrader`. The `client` fixture installs `NoGrader`, so tests never call Gemini even though the container has a key; tests that need a verdict install a fake with the `use_grader` fixture (`backend/tests/test_reviews.py`). The free tier allows 15 grading requests a minute; a 429 becomes self-marking. The API refuses deadlines under 10 s, so the 8 s timeout (D40) is enforced by the HTTP client via an explicit `X-Server-Timeout` header.
+
+### Question Generator
+
+A batch job, never on the request path. It owns no tables: `load` stores accepted items through the Courses & Content interface. `./slides` is mounted into the backend container at `/slides` (`SLIDES_DIR`).
+
+- Topics map to files by hand in `manifests.py` (topic names must match the seed; a test checks this). A course's manifest must name its approval decision, or the generator refuses to send it to Gemini (`NotApprovedForGemini`).
+- CS203 lecture PDFs are images with no text layer, so pages are OCR'd with Tesseract (installed in the image); Gemini gets the OCR text plus a page image. Each quote must appear in that page's text (case, spacing, curly quotes and dashes ignored) or the item is rejected; on OCR pages the quote's words may instead appear in order within a short stretch, because OCR interleaves two-column slides (D9, D54).
+- Generate writes files only: review them, delete bad items, then load. The `/review-generated-items` skill runs this workflow (review checklist, and `scripts/items.py` to show items beside their page text and drop them by number). The model is `GEMINI_GENERATION_MODEL` (default in `backend/app/config.py`; a Flash model because the free tier offers no Pro model to new keys, D55).
 
 ## What This Project Is
 
-**Collaborative Exam Revision Platform** — a web app for Fulbright University Vietnam (FUV) students combining spaced repetition (SuperMemo SM-2) with a give-to-get community item pool per course, seeded by slide-derived items and ranked by each learner's gaps ("What Am I Missing?"). Open to any Google account; FUV courses are joined with a university code (`FUV`) + student ID + course code (the ordinary catalogue code, e.g. `CS201`; honour-based, not a secret — see `docs/planning/decisions.md` D19–D21, D24).
+**Collaborative Exam Revision Platform** — a web app for Fulbright University Vietnam (FUV) students combining spaced repetition (SuperMemo SM-2) with a give-to-get community item pool per course, seeded by slide-derived items and ranked by each learner's gaps ("What Am I Missing?"). Open to any Google account; FUV courses are joined with a university code (`FUV`) + student ID + course code (the ordinary catalogue code, e.g. `CS201`; honour-based, not a secret — D19–D21, D24).
 
-Built by a solo developer since 2026-10-14 (`decisions.md` D27). The original 2-person plan (Member 1 / Member 2) no longer applies.
+Built by a solo developer since 2026-10-14 (D27). The original 2-person plan (Member 1 / Member 2) no longer applies.
 
-## Planned Architecture
+## Architecture and Tech Stack
+
+In use now: React 19 + TypeScript 7 (Vite), Tailwind 4, KaTeX, TanStack Table v8 (items table), lucide-react icons, `openapi-fetch` with types generated from FastAPI's OpenAPI spec; Python FastAPI as a single service (D18), SQLAlchemy 2, Alembic, PostgreSQL + pgvector, PyMuPDF and Tesseract for slide extraction, `google-genai` for Gemini.
+
+Planned, not yet installed: Firebase Authentication (Google OAuth, any Google account, no custom passwords) and the GCP deployment below. Avoid heavy imports such as scikit-learn — they hurt Cloud Run cold starts; cluster with pgvector nearest-neighbour queries instead (D18).
 
 ```
 Firebase Hosting (React/Vite SPA)
        │
        ▼
-Google Cloud Run  ──►  Google Cloud SQL (PostgreSQL + pgvector)
-  (Docker container)        │
+Google Cloud Run  ──►  Google Cloud SQL (PostgreSQL + pgvector, db-f1-micro)
+  (Docker container, min-instances 0)
        │              GCP Secret Manager
        └──►  Google Cloud Storage (seed data)
        └──►  Vertex AI / Gemini (answer grading, slide-grounded item generation, embeddings)
-
-Auth: Firebase Authentication, Google OAuth, any Google account (no domain lock)
 ```
 
-## Planned Tech Stack
+## Key Decisions That Constrain Code
 
-- **Frontend:** React + TypeScript (Vite), TanStack Table v8, TailwindCSS, KaTeX
-- **Backend:** Python + FastAPI, single service (decided 2026-10-02, see `decisions.md` D18). Frontend types generated from FastAPI's OpenAPI spec via `openapi-typescript`.
-- **Database:** PostgreSQL on Cloud SQL, `pgvector` extension for semantic search and near-duplicate clustering
-- **Python libraries:** `rapidfuzz` (grading), `python-pptx` / PyMuPDF (slide extraction), Gemini SDK. Avoid heavy imports such as scikit-learn — they hurt Cloud Run cold starts; cluster with pgvector nearest-neighbour queries instead (D18).
-- **Auth:** Firebase Authentication (no custom password flow)
-- **Infra:** Cloud Run (scale-to-zero, `min-instances: 0`), `db-f1-micro` Cloud SQL
+`docs/planning/decisions.md` is the source of truth and overrides `feasibility_report.md` where they conflict. Check its "Open questions" section before building anything touched by one.
 
-## Key Architectural Decisions
+**Unified Item Engine:** vocabulary cards and exam questions share one `RevisionItem` model; `format` is a stored label with no behaviour difference (D45). Do not split them into separate subsystems. Hierarchy: `Course → Topic → RevisionItem`; an item has an author (null for slide-derived) and a topic; a personal item goes under a topic of one of the learner's courses or under that course's **General Review** topic, and there is no separate personal group (D29, D56); `learner_items` links learners to the items in their set. Short-answer items only, no multiple choice or numeric tolerance (D15).
 
-**Unified Item Engine:** Vocabulary cards and exam questions share one `RevisionItem` data model, differing only in prompt length and answer validation method. Do not split these into separate subsystems.
-
-**SM-2 implementation notes** (from the spec):
-- Initial EF: 2.5, floor: 1.3
-- Rating < 3 resets interval to 1 (do not skip this)
-- $EF' = EF + (0.1 - (5-q)(0.08 + (5-q) \times 0.02))$
+**SM-2:**
+- Initial EF 2.5, floor 1.3; $EF' = EF + (0.1 - (5-q)(0.08 + (5-q) \times 0.02))$, applied only for q ≥ 3 (D51)
 - $I(1)=1$, $I(2)=6$, $I(n) = I(n-1) \times EF'$
+- Not quite (q = 2) resets the interval to 1 day and leaves EF unchanged (D51)
 
-**Grading & SM-2 quality (D22–D23):**
-- Correctness is decided by an LLM (Gemini) grading the typed answer against the target answer → Correct / Not quite. The learner can override "Not quite" with "I was right".
-- The learner rates recall difficulty only after a Correct verdict: Hard / Good / Easy → q = 3 / 4 / 5. Not quite → q = 2, no rating.
-- Exact-match shortcut (D30): if the normalised typed answer equals the normalised target, return Correct without calling Gemini. A mismatch only means "ask Gemini". No fuzzy threshold.
-- Fallback (D31): on Gemini timeout, show the target answer and let the learner self-mark; log it as self-marked.
-- Abandoned verdicts (D32): no outcome recorded → schedule unchanged, item stays due.
-- Grader inputs and strictness (D38): Gemini sees the question, target answer, learner's answer and the slide quote when there is one. Correct = every key idea of the target present in any wording; Not quite = a key idea missing or wrong; spelling, grammar and extra correct detail ignored. The grader returns a one-sentence reason shown to the learner.
-- Models (D39): cheapest Gemini Flash tier for grading, a stronger Gemini model for generation; model names are configuration settings behind one grader interface and one generator interface. Timeout is 8 seconds, then the D31 fallback, no retry (D40).
-- Not quite resets the interval to 1 day and leaves EF unchanged; the EF formula applies only for q ≥ 3 (D51).
+**Grading (D22–D23, D30–D32, D38–D40, D60–D61):**
+- Gemini decides Correct / Not quite; the learner can override Not quite with "I was right". Only after Correct does the learner rate Hard / Good / Easy → q = 3 / 4 / 5.
+- Exact-match shortcut: normalised typed answer equals normalised target → Correct without calling Gemini. A mismatch only means "ask Gemini"; no fuzzy threshold.
+- Gemini timeout (8 s, no retry) → show the target answer and let the learner self-mark; log it as self-marked. No outcome recorded → schedule unchanged, item stays due.
+- Gemini sees question, target answer, learner's answer and the slide quote if any. Correct = the essential terms of the target that the question does not already give are present (a bare list of terms is enough), in any wording, and nothing contradicts the target; spelling, grammar and extra correct detail ignored (D60). Returns a one-sentence reason naming any missing term.
+- Cheapest Flash tier for grading; model names are settings behind one grader interface and one generator interface.
 
 **Items and review loop (D41–D50):**
-- All learner data is keyed by user ID from the first slice; a development-only stub supplies a fixed test user until Firebase auth is built (D41).
-- Personal items go into one default personal group per learner; no named sets yet (D42). `format` is a stored label with no behaviour difference (D45).
-- Courses and topics are created by a seed script, with no editing screens (D45). A learner can edit their own item (schedule kept) or remove it from their set (review state deleted) (D46).
-- Slide-derived items enter a learner's set per topic, when the learner starts that topic; an item is due immediately on entering a set; no daily new-item limit (D47).
-- "Due" is by calendar date in Asia/Ho_Chi_Minh for everyone (D48). Only due items can be reviewed; no same-session repeat after Not quite; oldest due date first within the chosen group (D49).
-- Review log (D50): one row per attempt with typed answer, verdict, verdict source (exact match / Gemini / self-marked), grader reason, override flag, rating, and EF and interval before and after. The row is created at the verdict with an empty outcome and completed only on a button press (Hard / Good / Easy, Continue, or I was right); incomplete rows are ignored.
-- Mastered = interval of 21 days or more, a display label only (D44).
+- All learner data is keyed by user ID (D41). Personal items belong to a course topic or the course's General Review (D56). A learner can edit their own item (schedule kept) or remove it from their set (review state deleted) (D46).
+- Slide-derived items enter a learner's set per topic when the learner starts that topic, due immediately, no daily new-item limit (D47).
+- Due is by calendar date in Asia/Ho_Chi_Minh (D48). Only due items can be reviewed; no same-session repeat after Not quite; oldest due date first (D49).
+- Review log (D50): one row per attempt (typed answer, verdict, verdict source, grader reason, override flag, rating, EF and interval before and after); created at the verdict, completed on a button press; incomplete rows are ignored.
+- Mastered = interval ≥ 21 days, a display label only (D44).
 
-**Data model hierarchy:** `Course → Topic → RevisionItem` (polymorphic on `format`: vocabulary or exam concept). An item has an author (null for slide-derived) and an optional topic (null for personal items outside a course); a separate table links learners to the items in their set (D29).
+**Privacy:** mastery data (SM-2 state, scores) must never be exposed to other users through the API or UI (D4); never show a learner's student ID to anyone (D43). Learner data never goes to the Gemini free tier; course slides may (D26, D55).
 
-## Feature Decisions
-
-Summarised from `docs/planning/decisions.md`, which is the source of truth and overrides `feasibility_report.md` where they conflict. Check its "Open questions" section before building anything touched by one.
-
-**Sharing & the community pool (D1–D7)**
-- **Give-to-get:** a learner sees other learners' items only if they share their own.
-- Sharing is **all-or-nothing per course** — no per-item or per-collection sharing. (Per course vs per account is still pending confirmation.)
-- Pool scope = all sharing learners in the **same course**.
-- Others may see **that** a learner is revising an item, never **how well**. Mastery data (SM-2 state, scores) is used only in the background for gap calculation and must never be exposed to other users through the API or UI.
-- Only learners who share contribute mastery data to that background calculation.
-- The pool is shown **consolidated**: near-duplicates clustered by embeddings, ranked by importance + the learner's gap, filterable.
-
-**Course baseline — slide-derived items (D8–D12)**
-- Slide-derived items, organised by syllabus, are **always in the pool** (solves cold start; anchors syllabus coverage). Professor approval obtained for all 4 demo courses, including sending slides to Gemini / Vertex AI and visibility to anyone who signs in (D28).
-- AI-generated items are grounded **strictly in the course slides**, no external sources. Each item stores `source_slide` + a verbatim quote; the generator must reject any item whose quote is not on the cited slide. UI shows "From Lecture N, slide M".
-- Slides that only make sense with the live lecture (bare diagrams, "discussed in class") are skipped.
-- **No TA verification.** Quality control = slide citation + learner reports + votes.
-- Reported wrong items are "grounded" — exact behaviour is an open question.
-
-**Learning flow (D13–D15)**
-- **Write first, then compare:** per topic, learners are prompted to write their own Q&A before seeing slide-derived items, then shown which slide-derived points they missed. The step is skippable at no cost.
-- **Short-answer items only.** No numeric-with-tolerance, multiple-choice, or image items.
-
-**Auth & course access (D19–D21, D24)**
-- Any Google account via Firebase Authentication; no `@fulbright.edu.vn` domain lock, no custom passwords. Personal review state is keyed by the Firebase user ID.
-- University course access = university code (e.g. `FUV`) + self-declared student ID (unverified) + the course's catalogue code (D24). University code + course code identify the course; they do not restrict access. Public content (e.g. IELTS) needs none of these.
-- Never show a learner's student ID to other learners.
-
-**Scope (D17, D26, D35–D37)**
-- Committed scope (D35): items, review loop with SM-2, Gemini grader, auth, GCP deployment, question generator. Write-first, the community pool and gap ranking are built only if time allows.
-- Courses (D36, replaces D16): Computer Organization and Data Structures & Algorithms first. Deep Learning and Principles of Economics 1 are possible later additions; Introduction to Psychology is dropped. Deep Learning is not covered by D28 — do not send its slides to Gemini until its professor approves.
-- Pilot with real students (D37): no fixed date; it starts once sign-in, join course and LLM-graded review are deployed, without waiting for write-first or the pool. Finals start 2026-12-21.
-- The student ID is stored only to count pilot participants and match feedback to usage (D43).
-- No formal consent flow; a short notice at course join covers student ID storage and background use of review results (D34).
-- Pilot capped at about 50 learners to keep LLM cost predictable; Gemini stays the grader — free tier for development with test data only, Vertex AI on faculty credits for real students (D26).
-
-**Still open (do not assume an answer):** meaning of "grounding" a reported item; whether private items are allowed; what happens when sharing is turned off; minimum cohort size before peer-derived signals show; where gap analysis sits between the Review Engine and Courses & Content modules; named vs counted revising presence; for Deep Learning, slide approval and whether an answer may be a formula. All but the Deep Learning question concern the pool, which is outside the committed scope.
+**Scope (D35–D37):** committed — items, review loop, Gemini grader, auth, GCP deployment, question generator. Write-first, the community pool (D1–D7) and gap ranking only if time allows. Pilot starts once sign-in, join course and LLM-graded review are deployed; finals start 2026-12-21; capped at about 50 learners.
 
 ## Development Phases
 
-| Sprints | Focus | Cloud spend |
-|---|---|---|
-| 1–2 (Weeks 1–4) | Local Docker only — PostgreSQL + backend + React via `docker compose` | $0 |
-| 3+ (Weeks 5–12) | Deploy to GCP (Cloud Run + Cloud SQL) | ~$11–16/mo infrastructure + ~$5–20/mo Gemini (D26) |
+Sprints 1–2: local Docker only ($0). Sprint 3+: deploy to GCP (~$11–16/mo infrastructure + ~$5–20/mo Gemini, D26). Do not provision Cloud SQL before Sprint 3 — schema changes daily and the faculty GCP credits are limited.
 
-Local container runtime is **OrbStack** (Docker-compatible; same `docker` / `docker compose` CLI, context `orbstack`). The dev Mac is Apple Silicon (arm64): build Cloud Run images with `--platform linux/amd64`.
-
-Do not provision Cloud SQL before Sprint 3 — schema changes daily in early sprints and the faculty GCP credits are limited.
+Local container runtime is **OrbStack** (Docker-compatible; context `orbstack`). The dev Mac is Apple Silicon (arm64): build Cloud Run images with `--platform linux/amd64`.
 
 ## Documents
 
-Markdown docs live under `docs/`, grouped by content:
-
-- `docs/planning/` — what to build and why
-  - `decisions.md` — design decisions log (D1–D51); source of truth, overrides `feasibility_report.md` where they conflict
-  - `feasibility_report.md` — full spec: MoSCoW scope, GCP architecture, SM-2 spec, sprint plan, risk register
-- `docs/design/` — how it is designed
-  - `use_cases.md` — use case diagrams and use case descriptions (UC1 review due items, UC2 join university course, UC3 write own Q&A, UC4 add new item)
-  - `UML_diagram.md` — sequence, data flow (level 0 and 1) and state diagrams; use case diagrams link to `use_cases.md`
-  - `architecture.md` — architecture sketch: style (layered, with a modular domain layer), main components, module interfaces and table ownership, the grading request path, local vs cloud setup, quality goals
-  - `concept_diagram.md` — Mermaid concept diagram of the personal vs. community revision flow
-  - `diagrams/` — the SVG files embedded by the design docs (keep it next to them; the docs link to `diagrams/…` relatively)
+- `docs/planning/decisions.md` — design decisions log (D1–D63), source of truth; `docs/planning/feasibility_report.md` — full spec (MoSCoW scope, GCP architecture, sprint plan, risk register)
+- `docs/design/` — `use_cases.md` (UC1–UC4), `UML_diagram.md` (sequence, data flow, state), `architecture.md` (as built: tiers, modules and their real interfaces, table ownership, grading and generator paths; planned parts marked), `concept_diagram.md`; `diagrams/` holds the SVGs they link to relatively, so keep it next to them. `architecture.svg` and `architecture_modules.svg` are drawn by `diagrams/draw_architecture.py`: edit the script and re-run it, never the SVGs
 - `docs/handoff/PROJECT_DELEGATE.md` — handoff context for a new session or machine
-- `prototype/index.html` — throwaway single-file UX prototype of the four use cases, the D22–D23 grading flow and the community pool (no backend, mock data, state in `localStorage`); open it directly in a browser. Not the start of the real app; values marked `PLACEHOLDER` in it are not decisions
+- `.claude/skills/` — project skills: `review-generated-items` (generate → review → recheck → load, with `scripts/items.py`), and `grill-me` / `grilling` vendored from mattpocock/skills (MIT); see its README
+- `CS301-SE-HW3/` — homework submission copies of `CLAUDE.md`, `architecture.md` (with its two diagrams) and `.claude/skills/`; edit the originals, then re-copy
+- `prototype/index.html` — throwaway single-file UX prototype (mock data, `localStorage`); not the start of the real app, and values marked `PLACEHOLDER` in it are not decisions

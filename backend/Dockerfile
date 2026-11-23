@@ -8,6 +8,13 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
+# Tesseract OCR for the Question Generator: some lecture PDFs are images of slides with no
+# text layer, so their text is read by OCR before Gemini sees it (D9 quote check).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
+
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./

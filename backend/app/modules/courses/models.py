@@ -44,7 +44,11 @@ class RevisionItem(Base):
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
     author_id: Mapped[uuid.UUID | None]
-    topic_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    # Every item has a topic: a personal item goes under a course topic or the course's
+    # General Review (D56).
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    # Citation for slide-derived items (D9, D54): document title, lecture number, page.
+    source_document: Mapped[str | None] = mapped_column(Text)
     source_lecture: Mapped[int | None]
     source_slide: Mapped[int | None]
     source_quote: Mapped[str | None] = mapped_column(Text)
@@ -63,3 +67,14 @@ class LearnerItem(Base):
         ForeignKey("revision_items.id", ondelete="CASCADE")
     )
     added_at: Mapped[datetime] = mapped_column(server_default=_now)
+
+
+class LearnerTopic(Base):
+    """A topic the learner has started; its slide-derived items were added to their set (D47)."""
+
+    __tablename__ = "learner_topics"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
+    user_id: Mapped[uuid.UUID]
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(server_default=_now)

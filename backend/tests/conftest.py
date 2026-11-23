@@ -22,8 +22,10 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.routes.reviews import get_grader
 from app.infra.db import engine, get_session
 from app.main import app
+from app.modules.review import NoGrader
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -58,8 +60,12 @@ def session() -> Iterator[Session]:
 
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
-    """An API client whose requests use the rolled-back test session."""
+    """An API client whose requests use the rolled-back test session.
+
+    Answers are self-marked unless a test installs a grader, so tests never call Gemini.
+    """
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_grader] = NoGrader
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

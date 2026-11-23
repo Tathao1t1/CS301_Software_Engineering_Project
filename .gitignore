@@ -62,3 +62,6 @@ seed_data/raw/
 
 # Logs
 *.log
+
+# Homework submission copies (see CLAUDE.md, Documents)
+CS301-SE-HW3/

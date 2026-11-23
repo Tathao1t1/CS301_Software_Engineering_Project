@@ -161,21 +161,22 @@ The written form of diagrams 1–4 above; UC*n* matches diagram *n*. Each `«ext
 |---|---|
 | **Primary actor** | Learner (any signed-in user, FUV or not — D19) |
 | **Secondary actor** | Google Sign-In |
-| **Goal** | Add a vocabulary word and its definition to the learner's own set so it can be reviewed. |
+| **Goal** | Add a vocabulary word and its definition to one of the learner's courses so it can be reviewed. |
 | **Trigger** | The learner chooses "Add new item". |
-| **Preconditions** | The learner has a Google account. |
-| **Postconditions** | The item is saved in the learner's personal set as a short-answer item (D15) and is Unattempted: it has no schedule until its first review. |
+| **Preconditions** | The learner has a Google account and belongs to at least one course (D56). |
+| **Postconditions** | The item is saved under the chosen course topic, or the course's General Review, and added to the learner's personal set as a short-answer item (D15). It is private to the learner and Unattempted: it has no schedule until its first review. |
 
 **Main success scenario**
 
 1. The learner chooses "Add new item".
 2. The system authenticates the learner through Google Sign-In.
-3. The system asks for the vocabulary word and its definition.
-4. The learner enters both and submits.
-5. The system saves the item to the learner's personal set.
+3. The system asks for the course, the topic (one of the course's topics or General Review), the vocabulary word and its definition.
+4. The learner chooses the course and topic, enters the word and definition, and submits.
+5. The system saves the item under that topic and adds it to the learner's personal set (D56).
 6. The system confirms the item was added.
 
 **Extensions**
 
 - **2a. Sign-in fails or is cancelled.** The system shows the sign-in page again; the use case ends.
+- **3a. The learner belongs to no course yet.** The system offers to join a course (UC2); the use case resumes at step 3 after joining, or ends.
 - **4a. The word or the definition is empty.** The system marks the missing field and keeps what the learner typed. The learner completes it and resubmits (back to step 4), or cancels.

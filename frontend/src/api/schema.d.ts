@@ -24,6 +24,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses
+         * @description Courses and their topics, for choosing where a new item goes (D56).
+         *
+         *     Every seeded course for now; only the learner's own courses once join course exists.
+         */
+        get: operations["list_courses_api_courses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Topic
+         * @description Start a topic: its slide-derived items join the learner's set, due today (D47).
+         */
+        post: operations["start_topic_api_topics__topic_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic_id}/study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Study Topic
+         * @description A topic's questions with their answers, to study before review (D63).
+         *
+         *     Slide-derived items and the learner's own items in the topic; no review state (D4).
+         */
+        get: operations["study_topic_api_topics__topic_id__study_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items": {
         parameters: {
             query?: never;
@@ -39,7 +103,7 @@ export interface paths {
         put?: never;
         /**
          * Add Item
-         * @description Add a personal item to the learner's set (UC4).
+         * @description Add a personal item under a course topic and put it in the learner's set (UC4, D56).
          */
         post: operations["add_item_api_items_post"];
         delete?: never;
@@ -72,10 +136,162 @@ export interface paths {
         patch: operations["edit_item_api_items__item_id__patch"];
         trace?: never;
     };
+    "/api/reviews/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Due
+         * @description The learner's due items, oldest due date first. Answers are not included.
+         */
+        get: operations["list_due_api_reviews_due_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Answer
+         * @description Grade a typed answer. The schedule changes only when the outcome is recorded.
+         */
+        post: operations["submit_answer_api_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Outcome
+         * @description Record the button the learner pressed and reschedule the item.
+         */
+        post: operations["record_outcome_api_reviews__review_id__outcome_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerSubmission */
+        AnswerSubmission: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Peeked
+             * @default false
+             */
+            peeked: boolean;
+        };
+        /** Attempt */
+        Attempt: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Verdict */
+            verdict: ("correct" | "not_quite") | null;
+            /**
+             * Verdict Source
+             * @enum {string}
+             */
+            verdict_source: "exact_match" | "grader" | "self_marked" | "peeked" | "skipped";
+            /** Reason */
+            reason: string | null;
+            /** Target Answer */
+            target_answer: string;
+        };
+        /** Course */
+        Course: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** University Code */
+            university_code: string;
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Topics */
+            topics: components["schemas"]["CourseTopic"][];
+        };
+        /** CourseTopic */
+        CourseTopic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /** Is General Review */
+            is_general_review: boolean;
+            /** Slide Item Count */
+            slide_item_count: number;
+            /** Started */
+            started: boolean;
+        };
+        /** DueItem */
+        DueItem: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "vocabulary" | "exam_concept";
+            /** Question */
+            question: string;
+            /** Topic Id */
+            topic_id: string | null;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Is New */
+            is_new: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -110,8 +326,11 @@ export interface components {
             question: string;
             /** Answer */
             answer: string;
-            /** Topic Id */
-            topic_id: string | null;
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
             /** Is Own */
             is_own: boolean;
             /**
@@ -122,6 +341,11 @@ export interface components {
         };
         /** ItemCreate */
         ItemCreate: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
             /** Question */
             question: string;
             /** Answer */
@@ -139,6 +363,75 @@ export interface components {
             question: string;
             /** Answer */
             answer: string;
+        };
+        /** Outcome */
+        Outcome: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Interval Days */
+            interval_days: number;
+        };
+        /** OutcomeSubmission */
+        OutcomeSubmission: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "hard" | "good" | "easy" | "not_quite";
+            /**
+             * I Was Right
+             * @default false
+             */
+            i_was_right: boolean;
+        };
+        /** StudyItem */
+        StudyItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "vocabulary" | "exam_concept";
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Source Document */
+            source_document: string | null;
+            /** Source Slide */
+            source_slide: number | null;
+            /** Source Quote */
+            source_quote: string | null;
+            /** Is Own */
+            is_own: boolean;
+        };
+        /** TopicStarted */
+        TopicStarted: {
+            /** Added */
+            added: number;
+        };
+        /** TopicStudy */
+        TopicStudy: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Topic Name */
+            topic_name: string;
+            /** Course Code */
+            course_code: string;
+            /** Course Name */
+            course_name: string;
+            /** Items */
+            items: components["schemas"]["StudyItem"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -178,6 +471,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    list_courses_api_courses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Course"][];
+                };
+            };
+        };
+    };
+    start_topic_api_topics__topic_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_topic_api_topics__topic_id__study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicStudy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -286,6 +661,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_due_api_reviews_due_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueItem"][];
+                };
+            };
+        };
+    };
+    submit_answer_api_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerSubmission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_outcome_api_reviews__review_id__outcome_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeSubmission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
             /** @description Validation Error */
