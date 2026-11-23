@@ -1,9 +1,9 @@
 import type { ComponentType, ReactNode } from 'react'
-import { BookOpen, FileQuestion, Home, Moon, PlayCircle, Sun } from 'lucide-react'
+import { BookOpen, FileQuestion, Home, LogOut, Moon, PlayCircle, Sun } from 'lucide-react'
+import type { Theme } from '../lib/theme'
 import { Logo } from './Logo'
 
 export type Route = 'home' | 'review' | 'courses' | 'questions'
-export type Theme = 'light' | 'dark'
 
 type NavItem = { id: Route; label: string; mobileLabel?: string; icon: ComponentType<{ className?: string }>; badge?: number }
 
@@ -14,16 +14,21 @@ export function Shell({
   dueCount,
   theme,
   hideMobileNav,
+  accountEmail,
   onNavigate,
   onToggleTheme,
+  onSignOut,
   children,
 }: {
   route: Route
   dueCount: number
   theme: Theme
   hideMobileNav: boolean
+  /** The signed-in Google account, shown only to its owner. */
+  accountEmail: string | null
   onNavigate: (route: Route) => void
   onToggleTheme: () => void
+  onSignOut: () => void
   children: ReactNode
 }) {
   const navItems: NavItem[] = [
@@ -65,7 +70,12 @@ export function Shell({
             ))}
           </nav>
         </div>
-        <div className="pt-4 border-t border-[var(--sl-border)]">
+        <div className="pt-4 border-t border-[var(--sl-border)] space-y-1">
+          {accountEmail && (
+            <p className="px-3 pb-1 text-xs text-[var(--sl-ink-muted)] truncate" title={accountEmail}>
+              {accountEmail}
+            </p>
+          )}
           <button
             type="button"
             onClick={onToggleTheme}
@@ -74,6 +84,14 @@ export function Shell({
             <ThemeIcon className="w-4 h-4 shrink-0" />
             <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
           </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium text-[var(--sl-ink-secondary)] hover:bg-[var(--sl-surface-subtle)] hover:text-[var(--sl-ink)] flex items-center gap-2.5 transition-colors whitespace-nowrap"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Sign out</span>
+          </button>
         </div>
       </aside>
 
@@ -81,14 +99,25 @@ export function Shell({
         <button type="button" onClick={() => onNavigate('home')} className="shrink-0" aria-label="Home">
           <Logo size="sm" />
         </button>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label="Toggle theme"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
-        >
-          <ThemeIcon className="w-4 h-4" />
-        </button>
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label="Toggle theme"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
+          >
+            <ThemeIcon className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label="Sign out"
+            title={accountEmail ? `Sign out ${accountEmail}` : 'Sign out'}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
       </header>
 
       <main className={`flex-1 min-w-0 ${hideMobileNav ? 'pb-6' : 'pb-20 lg:pb-10'} px-4 sm:px-8 py-6 sm:py-8`}>

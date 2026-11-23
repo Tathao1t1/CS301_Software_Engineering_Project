@@ -6,7 +6,6 @@ The live app in `../src/` ports this design onto the real API. Screens whose bac
 
 | Screen | File | Waits for |
 |---|---|---|
-| Sign-in | `src/components/SignInView.tsx` | Firebase auth |
 | Join a course | `src/components/JoinCourseView.tsx` | join-course API |
 | Course and topic view | `src/components/CourseView.tsx` | courses/topics API, start topic |
 | Write first, then compare | `src/components/WireframesView.tsx` | write-first (D13, if time allows) |

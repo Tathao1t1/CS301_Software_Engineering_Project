@@ -9,7 +9,7 @@ Reading the sketch:
 - Dashed border: planned, not built yet. Everything with a solid border exists in the code today.
 - Solid arrow: a request or data moving in that direction. Dashed arrow: a planned connection.
 
-This document describes the code **as built on 2026-11-23**, and marks what is still planned. Status by slice: personal items, the review loop (SM-2 and review log), starting a topic, the Question Generator and the Gemini grader (on the development free-tier key) are built; sign-in, joining a course, the community pool, the Google Cloud deployment and grading on Vertex AI are not (see `CLAUDE.md`, "Project Status").
+This document describes the code **as built on 2026-11-23**, and marks what is still planned. Status by slice: personal items, the review loop (SM-2 and review log), starting a topic, the Question Generator, the Gemini grader (on the development free-tier key) and Google sign-in (against the Firebase Auth Emulator locally, D62) are built; joining a course, the community pool, the Google Cloud deployment and grading on Vertex AI are not (see `CLAUDE.md`, "Project Status").
 
 ## Architectural style
 
@@ -32,7 +32,7 @@ The vertical cut is the strong one. Each module contains its own rules, its own 
 | **Shared infrastructure** | `backend/app/infra/db.py`, `backend/app/config.py` | The database engine and session, the ORM base class, settings from the environment | Any feature |
 | **Adapters** | `review.Grader` implementations, `generator/gemini.py`, `generator/extract.py` | Talk to the outside world (Gemini, PDF files, OCR) behind a protocol | Why they are being asked |
 
-Below sit the data stores and external services: PostgreSQL with pgvector, the slides folder, and the Gemini API. Firebase Authentication, Cloud Storage, Secret Manager and Vertex AI come with deployment.
+Below sit the data stores and external services: PostgreSQL with pgvector, the slides folder, and the Gemini API. Firebase Authentication runs as its local emulator; the real project, Cloud Storage, Secret Manager and Vertex AI come with deployment.
 
 Rules that hold today:
 
@@ -60,7 +60,7 @@ Two rules apply (D52):
 | Component | Responsibility | Status |
 |---|---|---|
 | **React SPA** | Home (due count, one card per course), Review (due list grouped by course topic; recall, verdict, Hard / Good / Easy) and Items (personal items, with a course and topic picker) screens. Holds no business rules. Types come from the backend's OpenAPI spec (`npm run gen:api`). | Built; runs on the Vite dev server. Courses & topics, Write first and Community pool screens are planned. |
-| **API layer** | REST routes `/api/health`, `/api/courses`, `/api/topics/{id}/start`, `/api/topics/{id}/study`, `/api/items`, `/api/reviews/due`, `/api/reviews`, `/api/reviews/{id}/outcome`; validation; the current user; the grader dependency. | Built. `get_current_user` is a development stub that acts as the user named by `AUTH_STUB_UID`; without it every user route returns 401. |
+| **API layer** | REST routes `/api/health`, `/api/courses`, `/api/topics/{id}/start`, `/api/topics/{id}/study`, `/api/items`, `/api/reviews/due`, `/api/reviews`, `/api/reviews/{id}/outcome`; validation; the current user; the grader dependency. | Built. `get_current_user` verifies the Firebase ID token (`app/api/auth.py`, D62) and creates the `users` row on first sign-in; a request without a token acts as the development stub user `AUTH_STUB_UID` if set, else gets 401. |
 | **Courses & Content** | `courses`, `topics`, `revision_items`, `learner_items`, `learner_topics`. Lists courses and topics; every course ends with a General Review topic. Adds personal items under a course topic or General Review (D56), edits and removes them (D46); lists a learner's set; starts a topic (D47); lists a topic's questions and answers for study (D63); stores generator output, skipping questions a topic already has. | Built (join course planned) |
 | **Review Engine** | `review_states`, `review_log`. Due list by calendar date in UTC+7 (D48–D49); exact-match shortcut (D30); grader call with self-mark fallback (D31); SM-2 on the button press (D23, D51). | Built (real grader planned) |
 | **Question Generator** | Reads PDFs with PyMuPDF, OCRs image-only pages with Tesseract, asks Gemini for items, keeps only items whose quote is on the cited page (D9, D54), writes them to JSON files for review, then loads accepted ones through Courses & Content. Refuses courses whose manifest names no approval decision. | Built |
@@ -68,7 +68,7 @@ Two rules apply (D52):
 | **PostgreSQL + pgvector** | All tables. Schema changes by hand-written Alembic migrations. | Docker container now; Cloud SQL from Sprint 3 |
 | **Slides folder** | Course PDFs, the OCR text cache and generated items (`slides/<course>/`, git-ignored, mounted into the container). | Local folder now; Cloud Storage later if needed |
 | **Gemini** | Generates slide-grounded items (free tier, course material only, D55) and grades answers (`gemini-3.5-flash-lite`, D60–D61). | Both built on the free-tier key with test data only; grading moves to Vertex AI before real learners join (D26, D55) |
-| **Firebase Authentication** | Google sign-in for any Google account (D19); ID token checked by the API layer. | Planned |
+| **Firebase Authentication** | Google sign-in for any Google account (D19); ID token checked by the API layer with `google-auth` (D62). | Built against the Firebase Auth Emulator; the real project comes with deployment |
 | **Secret Manager** | Database password and API keys at deploy time. | Planned; `.env` locally |
 
 ## Why these choices
@@ -116,7 +116,7 @@ Why three tiers satisfies the needs above:
 
 The first plan (in `feasibility_report.md`) put four strict layers inside the backend, with all SQL in an infrastructure layer of repositories and the Gemini client next to it. Building the first slices changed that. The code keeps the layer boundaries that pay for themselves and drops the one that did not:
 
-**Kept: the API layer as the only way in.** Every request passes through a route, the `CurrentUser` dependency and a request model. When Firebase sign-in arrives, only the body of `get_current_user` changes, and no route can forget the check (need 1).
+**Kept: the API layer as the only way in.** Every request passes through a route, the `CurrentUser` dependency and a request model. Firebase sign-in (D62) changed only `get_current_user` and added the token verifier beside it; no route changed, and no route can forget the check (need 1).
 
 **Kept: the LLM behind a protocol.** `review.Grader` and `generator.ItemGenerator` are protocols defined by the modules. The API layer chooses the grader (`get_grader`), and the generator CLI builds a `GeminiGenerator`. Tests pass fakes that return fixed verdicts or fixed candidates, so the review loop and the quote check are tested without Gemini (need 6). Changing model, or moving from the free API to Vertex AI (D26, D55), touches one adapter (need 5).
 
@@ -158,7 +158,7 @@ The sketch shows what talks to what. This view shows what each module offers, wh
 | **Review Engine** | `due_items`, `submit_answer`, `record_outcome`; the `Grader` protocol, `GraderUnavailable`, `GeminiGrader`, `NoGrader`; errors `ItemNotDue`, `ReviewNotFound`, `OutcomeAlreadyRecorded`, `InvalidOutcome` | Answer normalisation, SM-2 numbers, the UTC+7 calendar date | `review_states`, `review_log` |
 | **Question Generator** | `generate_topic`, `load_topic`; the `ItemGenerator` protocol; `NotApprovedForGemini`; CLI `python -m app.modules.generator extract/generate/recheck/load` | Course manifests and approvals, PDF extraction and OCR, the prompt, the quote check | No tables; JSON files in `slides/<course>/generated/` |
 | **Community Pool** | none yet | | |
-| **API layer** (not a module) | Routes only | Firebase token check (planned), HTTP status mapping | `users` |
+| **API layer** (not a module) | Routes only | Firebase token check (`auth.py`), HTTP status mapping | `users` |
 
 Calls between modules today: Review Engine → Courses & Content (`list_set_items`, `get_set_item`); Question Generator → Courses & Content (`find_topic`, `add_slide_items`). Courses & Content calls no other module, so it is the one everything depends on and its interface had to settle first.
 
@@ -166,7 +166,7 @@ Calls between modules today: Review Engine → Courses & Content (`list_set_item
 
 The busiest path in the system; the sequence diagram in `UML_diagram.md` shows the same flow from the learner's side.
 
-1. **Browser.** The Review screen sends `POST /api/reviews` with `item_id` and the typed answer. (After the auth slice, the Firebase ID token goes in the `Authorization` header.)
+1. **Browser.** The Review screen sends `POST /api/reviews` with `item_id` and the typed answer. The API client adds the Firebase ID token as `Authorization: Bearer`.
 2. **API layer.** FastAPI validates the body, `get_current_user` supplies the user, `get_grader` supplies the grader, and the route calls `review.submit_answer(session, user.id, item_id, answer, grader)`.
 3. **Review Engine.** Gets the item through `courses.get_set_item` (raises `ItemNotInSet` if it is not in this learner's set), checks it is due (`ItemNotDue` otherwise), then:
    - if the normalised answer equals the normalised target, the verdict is Correct with source `exact_match` and the grader is not called (D30);
@@ -197,7 +197,7 @@ Generated items are not in any learner's set until the "start topic" slice exist
 | React app | Vite dev server, proxies `/api` | Firebase Hosting |
 | Backend | FastAPI in Docker (`docker compose`, OrbStack), auto-reload, migrates on start | The same image on Cloud Run, `min-instances: 0`, built for `linux/amd64` |
 | Database | PostgreSQL + pgvector container; separate `revision_test` database for tests | Cloud SQL `db-f1-micro` |
-| Sign-in | Stub user from `AUTH_STUB_UID` | Firebase Authentication |
+| Sign-in | Firebase Auth Emulator container (`demo-snowlearning`); stub user `AUTH_STUB_UID` for requests without a token | Firebase Authentication (stub and emulator refused in production) |
 | Gemini | Free tier for generation from course material (D55) and for grading development test answers (D61) | Vertex AI on the faculty credits for grading (D26) |
 | Slides | Local `slides/` folder mounted at `/slides` | Local generation is enough; Cloud Storage only if the job moves to the cloud |
 | Secrets | `.env`, never committed | Secret Manager |

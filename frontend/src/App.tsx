@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { User } from 'firebase/auth'
 import { api } from './api/client'
 import type { components } from './api/schema'
+import { SignInPage } from './auth/SignInPage'
+import { signOut, useAuth } from './auth/useAuth'
 import { Shell } from './components/Shell'
-import type { Route, Theme } from './components/Shell'
+import type { Route } from './components/Shell'
 import { Toasts } from './components/Toasts'
 import type { Toast } from './components/Toasts'
 import { btnSecondary, card } from './components/ui'
@@ -11,6 +14,8 @@ import { HomePage } from './home/HomePage'
 import { ItemsPage } from './items/ItemsPage'
 import { ReviewPage } from './review/ReviewPage'
 import type { Course } from './lib/courses'
+import { useTheme } from './lib/theme'
+import type { Theme } from './lib/theme'
 
 type DueItem = components['schemas']['DueItem']
 type Item = components['schemas']['Item']
@@ -20,37 +25,30 @@ type Data =
   | { kind: 'error' }
   | { kind: 'ok'; due: DueItem[]; items: Item[]; courses: Course[] }
 
-const THEME_KEY = 'snowlearning-theme'
-
-function initialTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(THEME_KEY)
-    if (saved === 'light' || saved === 'dark') return saved
-  } catch {
-    // Storage can be unavailable (private window); fall back to the system setting.
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
 let nextToastId = 1
 
+/** Sign-in gate (D19): the sign-in page until Firebase reports a signed-in user. */
 function App() {
-  const [theme, setTheme] = useState<Theme>(initialTheme)
+  const [theme, toggleTheme] = useTheme()
+  const auth = useAuth()
+
+  if (auth.kind === 'loading') {
+    return <div className="min-h-dvh bg-[var(--sl-canvas)]" aria-busy="true" />
+  }
+  if (auth.kind === 'signed-out') {
+    return <SignInPage theme={theme} onToggleTheme={toggleTheme} />
+  }
+  // Keyed by UID so nothing from one account's session survives into another's.
+  return <Workspace key={auth.user.uid} user={auth.user} theme={theme} onToggleTheme={toggleTheme} />
+}
+
+function Workspace({ user, theme, onToggleTheme }: { user: User; theme: Theme; onToggleTheme: () => void }) {
   const [route, setRoute] = useState<Route>('home')
   const [openAdd, setOpenAdd] = useState(false)
   const [sessionActive, setSessionActive] = useState(false)
   const [data, setData] = useState<Data>({ kind: 'loading' })
   const [reloads, setReloads] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    try {
-      localStorage.setItem(THEME_KEY, theme)
-    } catch {
-      // Not remembering the choice is fine.
-    }
-  }, [theme])
 
   // The due list, the item set and the courses (for topic names, D56) feed Home, the nav badge
   // and every page.
@@ -111,8 +109,10 @@ function App() {
         dueCount={data.kind === 'ok' ? data.due.length : 0}
         theme={theme}
         hideMobileNav={route === 'review' && sessionActive}
+        accountEmail={user.email}
         onNavigate={navigate}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleTheme={onToggleTheme}
+        onSignOut={() => void signOut()}
       >
         {data.kind === 'loading' && (
           <p className="text-sm text-[var(--sl-ink-muted)]" role="status">

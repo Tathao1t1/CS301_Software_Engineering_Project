@@ -14,8 +14,11 @@ from sqlalchemy import create_engine, make_url, text
 _dev_url = make_url(os.environ["DATABASE_URL"])
 _test_url = _dev_url.set(database=f"{_dev_url.database}_test")
 os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
-# Requests in tests act as this stub user (D41).
+os.environ["APP_ENV"] = "test"
+# Requests without a token act as this stub user (D41); test_auth.py covers real tokens.
 os.environ["AUTH_STUB_UID"] = "test-user"
+# Tokens are checked by a fake verifier installed per test, never by Google or the emulator.
+os.environ.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
 
 from alembic import command
 from alembic.config import Config

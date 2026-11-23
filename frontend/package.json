@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.2",
+    "firebase": "13.2.0",
     "katex": "^0.19.1",
     "lucide-react": "^0.546.0",
     "openapi-fetch": "^0.17.0",
