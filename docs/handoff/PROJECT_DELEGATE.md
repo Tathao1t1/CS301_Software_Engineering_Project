@@ -55,7 +55,7 @@ Firebase Hosting (React/Vite SPA)
 Google Cloud Run (FastAPI, Docker) ──► Cloud SQL (PostgreSQL + pgvector)
        ├──► GCP Secret Manager
        ├──► Cloud Storage (seed data)
-       └──► Vertex AI / Gemini (slide-grounded item generation, grading, embeddings)
+       └──► Gemini API, free tier (grading, D65; item generation runs locally, D55; embeddings)
 Auth: Firebase Authentication, Google OAuth, any Google account
 ```
 

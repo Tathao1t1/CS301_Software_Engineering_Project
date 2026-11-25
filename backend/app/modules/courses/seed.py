@@ -7,19 +7,52 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.courses.models import Course, Topic
+from app.modules.courses.service import GENERAL_REVIEW
 
-# PLACEHOLDER: the course codes and topic names below are stand-ins, not the real FUV
-# catalogue codes or syllabi. Replace them before generating slide-derived items.
+# CS203, CS311 and CS301 topics follow the lectures in the course materials (D53, D57). Topic names
+# must match the Question Generator's manifests, which look topics up by name.
+# PLACEHOLDER: Data Structures & Algorithms still has a stand-in code and topics (D36).
 COURSES: list[dict] = [
     {
         "university_code": "FUV",
-        "course_code": "CS202",
+        "course_code": "CS203",
         "name": "Computer Organization",
         "topics": [
-            "PLACEHOLDER Data representation",
-            "PLACEHOLDER Assembly language",
-            "PLACEHOLDER Processor design",
-            "PLACEHOLDER Memory hierarchy",
+            "Introduction to Computer Organization, FPGA and Verilog",
+            "Digital Representation and Combinational Logic",
+            "Arithmetic Circuits and ALU",
+            "Registers and Counters",
+            "Finite State Machines",
+            "Midterm review",
+            "Memory Organization",
+            "Processor: 16-bit Data and Instructions",
+            "ISA and Instruction Decoder",
+        ],
+    },
+    {
+        "university_code": "FUV",
+        "course_code": "CS311",
+        "name": "Advanced Deep Learning",
+        "topics": [
+            "Data Augmentation and Transfer Learning",
+            "Attention and Transformers",
+            "Generative Adversarial Networks",
+            "Reinforcement Learning",
+            "Graph Neural Networks",
+        ],
+    },
+    {
+        "university_code": "FUV",
+        "course_code": "CS301",
+        "name": "Software Engineering",
+        "topics": [
+            "Introduction to Software Engineering",
+            "Projects and Process",
+            "Project Planning",
+            "Metrics and Measurement",
+            "Software Specification",
+            "Models",
+            "Software Architecture",
         ],
     },
     {
@@ -59,7 +92,8 @@ def seed_courses(session: Session, courses: list[dict] = COURSES) -> None:
             topic.name: topic
             for topic in session.scalars(select(Topic).where(Topic.course_id == course.id))
         }
-        for position, name in enumerate(spec["topics"], start=1):
+        # Every course ends with General Review, for questions that fit no lecture topic (D56).
+        for position, name in enumerate([*spec["topics"], GENERAL_REVIEW], start=1):
             topic = existing.get(name)
             if topic is None:
                 session.add(Topic(course_id=course.id, name=name, position=position))

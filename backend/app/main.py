@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import health, items
+from app.api.routes import courses, health, items, reviews
 
 # Everything is served under /api so the Vite dev proxy and, later, the Firebase Hosting
 # rewrite to Cloud Run can forward one path prefix.
@@ -13,4 +13,6 @@ app = FastAPI(
 )
 
 app.include_router(health.router, prefix="/api")
+app.include_router(courses.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
+app.include_router(reviews.router, prefix="/api")

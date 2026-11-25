@@ -23,16 +23,49 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-revision}:${POSTGRES_PASSWORD:-revision}@db:5432/${POSTGRES_DB:-revision}
-      # Development stub user (D41). Never set this in a deployed environment.
+      APP_ENV: development
+      # Sign-in (D62). By default tokens come from the auth-emulator service below; the emulator
+      # host is only a flag that the tokens are unsigned (the backend never calls it). For real
+      # Google sign-in, set FIREBASE_PROJECT_ID and an empty FIREBASE_AUTH_EMULATOR_HOST in .env.
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-snowlearning}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST-auth-emulator:9099}
+      # Development stub user (D41): requests without a token act as this user, for curl and
+      # /api/docs. Settings refuse to start in production with this or the emulator set.
       AUTH_STUB_UID: dev-user
+      # Question Generator (D39). Put the key in .env (git-ignored); empty means no Gemini calls.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SLIDES_DIR: /slides
+    # OrbStack's DNS forwarder failed to resolve generativelanguage.googleapis.com on the dev
+    # Mac (2026-11-16) while the host resolved it; public resolvers fix that. Service names
+    # such as `db` are still resolved by Docker.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      # Course slides stay out of git (D28); the generator reads them and writes its output here.
+      - ./slides:/slides
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
         condition: service_healthy
 
+  # Firebase Auth Emulator (D62): the frontend signs in against it at http://localhost:9099.
+  # The "demo-" project prefix means no real Firebase project is involved.
+  auth-emulator:
+    build: ./firebase
+    environment:
+      FIREBASE_PROJECT_ID: demo-snowlearning
+    ports:
+      - "9099:9099"
+    volumes:
+      - authdata:/data
+    # SIGINT lets the emulator export its accounts before it stops.
+    stop_signal: SIGINT
+    stop_grace_period: 20s
+
 volumes:
   pgdata:
+  authdata:

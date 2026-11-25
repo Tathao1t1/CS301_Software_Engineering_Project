@@ -1,94 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 500" width="1120" height="500" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 520" width="1240" height="520" font-family="Helvetica, Arial, sans-serif" font-size="14">
 <defs>
   <marker id="solid" markerWidth="12" markerHeight="10" refX="11" refY="5" orient="auto" markerUnits="userSpaceOnUse">
     <path d="M1,1 L11,5 L1,9 Z" fill="#222" stroke="#222" stroke-width="1"/>
   </marker>
+  <marker id="solid-rev" markerWidth="12" markerHeight="10" refX="1" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M11,1 L1,5 L11,9 Z" fill="#222" stroke="#222" stroke-width="1"/>
+  </marker>
 </defs>
-<rect width="1120" height="500" fill="#fff"/>
-<rect x="40" y="20" width="1040" height="46" rx="4" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
-<text x="56" y="40" text-anchor="start" font-size="13" font-weight="bold" fill="#222">API layer</text>
-<text x="56" y="57" text-anchor="start" font-size="12" fill="#222">REST routes · verifies the Firebase ID token and turns it into a user ID · validates requests · owns the users table</text>
-<rect x="40" y="110" width="202" height="300" rx="6" fill="#fff" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="141.0" y="132" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Question Generator</text>
-<text x="141.0" y="148" text-anchor="middle" font-size="11.5" font-style="italic" fill="#222">(offline batch job)</text>
-<line x1="50" y1="154" x2="232" y2="154" stroke="#bbb" stroke-width="1"/>
-<text x="52" y="168" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
-<text x="52" y="184" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">generate(course, slides)</text>
-<line x1="50" y1="207" x2="232" y2="207" stroke="#bbb" stroke-width="1"/>
-<text x="52" y="221" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
-<text x="52" y="237" text-anchor="start" font-size="12" fill="#222">prompt design</text>
-<text x="52" y="252" text-anchor="start" font-size="12" fill="#222">quote-on-slide check</text>
-<text x="52" y="267" text-anchor="start" font-size="12" fill="#222">near-duplicate filter</text>
-<line x1="50" y1="290" x2="232" y2="290" stroke="#bbb" stroke-width="1"/>
-<text x="52" y="304" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
-<text x="52" y="320" text-anchor="start" font-size="12" fill="#222">none: saves items through</text>
-<text x="52" y="335" text-anchor="start" font-size="12" fill="#222">Courses &amp; Content</text>
-<rect x="319" y="110" width="202" height="300" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
-<text x="420.0" y="132" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Courses &amp; Content</text>
-<line x1="329" y1="154" x2="511" y2="154" stroke="#bbb" stroke-width="1"/>
-<text x="331" y="168" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
-<text x="331" y="184" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">join_course</text>
-<text x="331" y="199" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">list_topics</text>
-<text x="331" y="214" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">add_item</text>
-<text x="331" y="229" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">get_items</text>
-<text x="331" y="244" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">compare_with_slides</text>
-<line x1="329" y1="267" x2="511" y2="267" stroke="#bbb" stroke-width="1"/>
-<text x="331" y="281" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
-<text x="331" y="297" text-anchor="start" font-size="12" fill="#222">item model (one for all</text>
-<text x="331" y="312" text-anchor="start" font-size="12" fill="#222">formats), embeddings</text>
-<line x1="329" y1="335" x2="511" y2="335" stroke="#bbb" stroke-width="1"/>
-<text x="331" y="349" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
-<text x="331" y="365" text-anchor="start" font-size="12" fill="#222">universities, courses,</text>
-<text x="331" y="380" text-anchor="start" font-size="12" fill="#222">topics, items, enrolments,</text>
-<text x="331" y="395" text-anchor="start" font-size="12" fill="#222">item embeddings</text>
-<rect x="598" y="110" width="202" height="300" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
-<text x="699.0" y="132" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Review Engine</text>
-<line x1="608" y1="154" x2="790" y2="154" stroke="#bbb" stroke-width="1"/>
-<text x="610" y="168" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
-<text x="610" y="184" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">due_items</text>
-<text x="610" y="199" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">submit_answer</text>
-<text x="610" y="214" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">record_outcome</text>
-<text x="610" y="229" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">gap_signals</text>
-<line x1="608" y1="252" x2="790" y2="252" stroke="#bbb" stroke-width="1"/>
-<text x="610" y="266" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
-<text x="610" y="282" text-anchor="start" font-size="12" fill="#222">grading prompt, Gemini call,</text>
-<text x="610" y="297" text-anchor="start" font-size="12" fill="#222">SM-2 numbers (EF, interval)</text>
-<line x1="608" y1="320" x2="790" y2="320" stroke="#bbb" stroke-width="1"/>
-<text x="610" y="334" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
-<text x="610" y="350" text-anchor="start" font-size="12" fill="#222">review state,</text>
-<text x="610" y="365" text-anchor="start" font-size="12" fill="#222">review log</text>
-<rect x="877" y="110" width="202" height="300" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
-<text x="978.0" y="132" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Community Pool</text>
-<line x1="887" y1="154" x2="1069" y2="154" stroke="#bbb" stroke-width="1"/>
-<text x="889" y="168" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
-<text x="889" y="184" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">set_sharing</text>
-<text x="889" y="199" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">pool</text>
-<text x="889" y="214" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">fork</text>
-<text x="889" y="229" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">vote</text>
-<text x="889" y="244" font-size="12" font-family="Menlo, Consolas, monospace" fill="#222">report</text>
-<line x1="887" y1="267" x2="1069" y2="267" stroke="#bbb" stroke-width="1"/>
-<text x="889" y="281" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
-<text x="889" y="297" text-anchor="start" font-size="12" fill="#222">give-to-get check, clustering,</text>
-<text x="889" y="312" text-anchor="start" font-size="12" fill="#222">ranking, minimum cohort</text>
-<line x1="887" y1="335" x2="1069" y2="335" stroke="#bbb" stroke-width="1"/>
-<text x="889" y="349" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
-<text x="889" y="365" text-anchor="start" font-size="12" fill="#222">sharing settings,</text>
-<text x="889" y="380" text-anchor="start" font-size="12" fill="#222">votes, reports</text>
-<path d="M420.0,66 L420.0,110" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<path d="M699.0,66 L699.0,110" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<path d="M978.0,66 L978.0,110" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<path d="M242,260 L319,260" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<rect x="245" y="240" width="71" height="17" fill="#fff"/>
-<text x="280.5" y="252" text-anchor="middle" font-size="12" font-style="italic" fill="#222">save items</text>
-<path d="M598,260 L521,260" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<rect x="530" y="240" width="58" height="17" fill="#fff"/>
-<text x="559.5" y="252" text-anchor="middle" font-size="12" font-style="italic" fill="#222">get item</text>
-<path d="M877,260 L800,260" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<text x="838.5" y="252" text-anchor="middle" font-size="11" font-style="italic" fill="#222">gap signals</text>
-<text x="838.5" y="282" text-anchor="middle" font-size="11" font-style="italic" fill="#222">(aggregates</text>
-<text x="838.5" y="296" text-anchor="middle" font-size="11" font-style="italic" fill="#222">only)</text>
-<path d="M978.0,410 L978.0,450 L420.0,450 L420.0,410" fill="none" stroke="#222" stroke-width="1.3" marker-end="url(#solid)"/>
-<rect x="591" y="442" width="216" height="17" fill="#fff"/>
-<text x="699.0" y="454" text-anchor="middle" font-size="12" font-style="italic" fill="#222">items and embeddings for the pool</text>
-<text x="40" y="486" text-anchor="start" font-size="12" font-style="italic" fill="#222">Arrows show which module calls which. A module reads and writes only its own tables; anything else goes through another module’s interface.</text>
+<rect width="1240" height="520" fill="#fff"/>
+<rect x="40" y="20" width="1160" height="50" rx="4" fill="#fafafa" stroke="#222" stroke-width="1.5"/>
+<text x="56" y="40" text-anchor="start" font-size="13" font-weight="bold" fill="#222">API layer (not a module)</text>
+<text x="56" y="58" text-anchor="start" font-size="12" fill="#222">routes /api/courses, /api/items, /api/reviews · get_current_user · get_grader · owns the users table · never queries module tables</text>
+<rect x="40" y="120" width="215" height="350" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="147.5" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Question Generator</text>
+<text x="147.5" y="158" text-anchor="middle" font-size="11.5" font-style="italic" fill="#222">batch job (CLI)</text>
+<line x1="50" y1="166" x2="245" y2="166" stroke="#bbb" stroke-width="1"/>
+<text x="52" y="180" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
+<text x="52" y="195" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">generate_topic</text>
+<text x="52" y="210" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">load_topic</text>
+<text x="52" y="225" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">ItemGenerator (protocol)</text>
+<text x="52" y="240" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">NotApprovedForGemini</text>
+<line x1="50" y1="252" x2="245" y2="252" stroke="#bbb" stroke-width="1"/>
+<text x="52" y="266" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
+<text x="52" y="281" text-anchor="start" font-size="12" fill="#222">manifests and approvals</text>
+<text x="52" y="296" text-anchor="start" font-size="12" fill="#222">PDF text and OCR</text>
+<text x="52" y="311" text-anchor="start" font-size="12" fill="#222">prompt design</text>
+<text x="52" y="326" text-anchor="start" font-size="12" fill="#222">quote-on-page check</text>
+<line x1="50" y1="338" x2="245" y2="338" stroke="#bbb" stroke-width="1"/>
+<text x="52" y="352" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
+<text x="52" y="367" text-anchor="start" font-size="12" fill="#222">none: JSON files in</text>
+<text x="52" y="382" text-anchor="start" font-size="12" fill="#222">slides/&lt;course&gt;/generated/</text>
+<rect x="355" y="120" width="215" height="350" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="462.5" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Courses &amp; Content</text>
+<line x1="365" y1="166" x2="560" y2="166" stroke="#bbb" stroke-width="1"/>
+<text x="367" y="180" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
+<text x="367" y="195" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">list_courses</text>
+<text x="367" y="210" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">add_personal_item</text>
+<text x="367" y="225" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">list_set_items</text>
+<text x="367" y="240" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">get_set_item</text>
+<text x="367" y="255" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">update_own_item</text>
+<text x="367" y="270" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">remove_from_set</text>
+<text x="367" y="285" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">find_topic</text>
+<text x="367" y="300" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">add_slide_items</text>
+<line x1="365" y1="312" x2="560" y2="312" stroke="#bbb" stroke-width="1"/>
+<text x="367" y="326" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
+<text x="367" y="341" text-anchor="start" font-size="12" fill="#222">one item model (D45)</text>
+<text x="367" y="356" text-anchor="start" font-size="12" fill="#222">set membership</text>
+<text x="367" y="371" text-anchor="start" font-size="12" fill="#222">duplicate questions</text>
+<line x1="365" y1="383" x2="560" y2="383" stroke="#bbb" stroke-width="1"/>
+<text x="367" y="397" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
+<text x="367" y="412" text-anchor="start" font-size="12" fill="#222">courses, topics,</text>
+<text x="367" y="427" text-anchor="start" font-size="12" fill="#222">revision_items,</text>
+<text x="367" y="442" text-anchor="start" font-size="12" fill="#222">learner_items</text>
+<rect x="670" y="120" width="215" height="350" rx="6" fill="#fff" stroke="#222" stroke-width="1.5"/>
+<text x="777.5" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Review Engine</text>
+<line x1="680" y1="166" x2="875" y2="166" stroke="#bbb" stroke-width="1"/>
+<text x="682" y="180" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Interface</text>
+<text x="682" y="195" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">due_items</text>
+<text x="682" y="210" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">submit_answer</text>
+<text x="682" y="225" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">record_outcome</text>
+<text x="682" y="240" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">Grader (protocol)</text>
+<text x="682" y="255" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#222">NoGrader</text>
+<line x1="680" y1="267" x2="875" y2="267" stroke="#bbb" stroke-width="1"/>
+<text x="682" y="281" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Hides</text>
+<text x="682" y="296" text-anchor="start" font-size="12" fill="#222">answer normalisation</text>
+<text x="682" y="311" text-anchor="start" font-size="12" fill="#222">SM-2 numbers (EF, interval)</text>
+<text x="682" y="326" text-anchor="start" font-size="12" fill="#222">UTC+7 calendar date</text>
+<line x1="680" y1="338" x2="875" y2="338" stroke="#bbb" stroke-width="1"/>
+<text x="682" y="352" text-anchor="start" font-size="11.5" font-weight="bold" fill="#222">Owns tables</text>
+<text x="682" y="367" text-anchor="start" font-size="12" fill="#222">review_states,</text>
+<text x="682" y="382" text-anchor="start" font-size="12" fill="#222">review_log</text>
+<rect x="985" y="120" width="215" height="350" rx="6" fill="#fff" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1092.5" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">Community Pool</text>
+<text x="1092.5" y="158" text-anchor="middle" font-size="11.5" font-style="italic" fill="#222">planned (D35)</text>
+<line x1="995" y1="166" x2="1190" y2="166" stroke="#bbb" stroke-width="1"/>
+<text x="997" y="180" text-anchor="start" font-size="11.5" font-weight="bold" fill="#777">Interface</text>
+<text x="997" y="195" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#777">set_sharing</text>
+<text x="997" y="210" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#777">pool</text>
+<text x="997" y="225" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#777">fork</text>
+<text x="997" y="240" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#777">vote</text>
+<text x="997" y="255" text-anchor="start" font-size="11.5" font-family="Menlo, Consolas, monospace" fill="#777">report</text>
+<line x1="995" y1="267" x2="1190" y2="267" stroke="#bbb" stroke-width="1"/>
+<text x="997" y="281" text-anchor="start" font-size="11.5" font-weight="bold" fill="#777">Hides</text>
+<text x="997" y="296" text-anchor="start" font-size="12" fill="#777">give-to-get check,</text>
+<text x="997" y="311" text-anchor="start" font-size="12" fill="#777">clustering, ranking,</text>
+<text x="997" y="326" text-anchor="start" font-size="12" fill="#777">minimum cohort</text>
+<line x1="995" y1="338" x2="1190" y2="338" stroke="#bbb" stroke-width="1"/>
+<text x="997" y="352" text-anchor="start" font-size="11.5" font-weight="bold" fill="#777">Owns tables</text>
+<text x="997" y="367" text-anchor="start" font-size="12" fill="#777">sharing settings,</text>
+<text x="997" y="382" text-anchor="start" font-size="12" fill="#777">votes, reports</text>
+<polyline points="462.5,70 462.5,120" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#solid)"/>
+<polyline points="777.5,70 777.5,120" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#solid)"/>
+<polyline points="1092.5,70 1092.5,120" fill="none" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#solid)"/>
+<polyline points="255,230 355,230" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#solid)"/>
+<text x="305.0" y="204" text-anchor="middle" font-size="10.5" font-family="Menlo, Consolas, monospace" fill="#222">find_topic</text>
+<text x="305.0" y="220" text-anchor="middle" font-size="10" font-family="Menlo, Consolas, monospace" fill="#222">add_slide_items</text>
+<polyline points="670,230 570,230" fill="none" stroke="#222" stroke-width="1.5" marker-end="url(#solid)"/>
+<text x="620.0" y="204" text-anchor="middle" font-size="10" font-family="Menlo, Consolas, monospace" fill="#222">list_set_items</text>
+<text x="620.0" y="220" text-anchor="middle" font-size="10.5" font-family="Menlo, Consolas, monospace" fill="#222">get_set_item</text>
+<polyline points="985,300 885,300" fill="none" stroke="#222" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#solid)"/>
+<text x="935.0" y="274" text-anchor="middle" font-size="10.5" font-family="Menlo, Consolas, monospace" fill="#777">gap_signals</text>
+<text x="935.0" y="290" text-anchor="middle" font-size="10.5" font-style="italic" fill="#777">(aggregates)</text>
+<text x="40" y="500" text-anchor="start" font-size="12" font-style="italic" fill="#222">Arrows show which module calls which. A module reads and writes only its own tables; anything else goes through another module’s interface. Dashed: planned.</text>
 </svg>

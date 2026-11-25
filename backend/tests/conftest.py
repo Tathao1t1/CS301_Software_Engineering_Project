@@ -14,16 +14,21 @@ from sqlalchemy import create_engine, make_url, text
 _dev_url = make_url(os.environ["DATABASE_URL"])
 _test_url = _dev_url.set(database=f"{_dev_url.database}_test")
 os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
-# Requests in tests act as this stub user (D41).
+os.environ["APP_ENV"] = "test"
+# Requests without a token act as this stub user (D41); test_auth.py covers real tokens.
 os.environ["AUTH_STUB_UID"] = "test-user"
+# Tokens are checked by a fake verifier installed per test, never by Google or the emulator.
+os.environ.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
 
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.routes.reviews import get_grader
 from app.infra.db import engine, get_session
 from app.main import app
+from app.modules.review import NoGrader
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -58,8 +63,12 @@ def session() -> Iterator[Session]:
 
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
-    """An API client whose requests use the rolled-back test session."""
+    """An API client whose requests use the rolled-back test session.
+
+    Answers are self-marked unless a test installs a grader, so tests never call Gemini.
+    """
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_grader] = NoGrader
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

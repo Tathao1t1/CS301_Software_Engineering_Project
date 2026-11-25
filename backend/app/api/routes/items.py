@@ -14,6 +14,8 @@ ItemText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 
 
 class ItemCreate(BaseModel):
+    # A topic of one of the learner's courses, or that course's General Review (D56).
+    topic_id: uuid.UUID
     question: ItemText
     answer: ItemText
     format: courses.ItemFormat = "exam_concept"
@@ -31,7 +33,7 @@ class Item(BaseModel):
     format: courses.ItemFormat
     question: str
     answer: str
-    topic_id: uuid.UUID | None
+    topic_id: uuid.UUID
     is_own: bool
     added_at: datetime
 
@@ -47,10 +49,20 @@ def list_items(session: DbSession, user: CurrentUser) -> list[Item]:
 
 @router.post("/items", status_code=status.HTTP_201_CREATED)
 def add_item(body: ItemCreate, session: DbSession, user: CurrentUser) -> Item:
-    """Add a personal item to the learner's set (UC4)."""
-    item = courses.add_personal_item(
-        session, user.id, question=body.question, answer=body.answer, format=body.format
-    )
+    """Add a personal item under a course topic and put it in the learner's set (UC4, D56)."""
+    try:
+        item = courses.add_personal_item(
+            session,
+            user.id,
+            topic_id=body.topic_id,
+            question=body.question,
+            answer=body.answer,
+            format=body.format,
+        )
+    except courses.TopicNotFound:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a topic of one of your courses."
+        ) from None
     session.commit()
     return Item.model_validate(item)
 
