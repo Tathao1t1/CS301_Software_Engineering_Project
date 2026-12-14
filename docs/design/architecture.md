@@ -9,7 +9,7 @@ Reading the sketch:
 - Dashed border: planned, not built yet. Everything with a solid border exists in the code today.
 - Solid arrow: a request or data moving in that direction. Dashed arrow: a planned connection.
 
-This document describes the code **as built on 2026-11-23**, and marks what is still planned. Status by slice: personal items, the review loop (SM-2 and review log), starting a topic, the Question Generator, the Gemini grader (on the development free-tier key) and Google sign-in (against the Firebase Auth Emulator locally, D62) are built; joining a course, the community pool, and the Google Cloud deployment are not (see `CLAUDE.md`, "Project Status").
+This document describes the code **as built on 2026-11-23**, and marks what is still planned. Status by slice: personal items, the review loop (SM-2 and review log), starting a topic, the Question Generator, the Gemini grader (on the development free-tier key) and Google sign-in (against the Firebase Auth Emulator locally, D62) joining a course (D74, added 2026-12-02) and the first community pool slice (D79, added 2026-12-09: share, browse, copy, rank) are built; pool votes and reports and the Google Cloud deployment are not (see `CLAUDE.md`, "Project Status").
 
 ## Architectural style
 
@@ -18,7 +18,7 @@ This document describes the code **as built on 2026-11-23**, and marks what is s
 The backend is cut in two directions:
 
 - **Layers** cut it horizontally, by technical job: the API layer receives HTTP, the modules hold the rules.
-- **Modules** cut it vertically, by feature: Courses & Content, Review Engine, Question Generator, and (planned) Community Pool. Each module owns its tables and is reached only through a small interface (D52).
+- **Modules** cut it vertically, by feature: Courses & Content, Review Engine, Question Generator and Community Pool. Each module owns its tables and is reached only through a small interface (D52).
 
 The vertical cut is the strong one. Each module contains its own rules, its own ORM models and its own queries; there is no separate repository layer. The parts that really vary, namely the LLM calls, sit behind protocols that the module defines and the outer code supplies.
 
@@ -45,10 +45,10 @@ Rules that hold today:
 
 | Module | Feature area | Status |
 |---|---|---|
-| **Courses & Content** | Courses, topics, revision items (one model for every format, D45), each learner's set (`learner_items`) | Built: personal items, slide items loaded by the generator, starting a topic (D47), studying a topic (D63) with learning journeys and per-learner journey progress (D64). Planned: join course. |
+| **Courses & Content** | Courses, topics, revision items (one model for every format, D45), each learner's set (`learner_items`) | Built: personal items, slide items loaded by the generator, starting a topic (D47), studying a topic (D63) with learning journeys and per-learner journey progress (D64). Joining a course (UC2, D74) and public word lists. |
 | **Review Engine** | Due list, grading (exact match, then the grader), SM-2 scheduling, review log | Built; `GeminiGrader` grades non-exact answers when a Gemini key is set, and `NoGrader` (self-marking, D31) is used without one |
-| **Question Generator** | Turns course slides and review material into cited items (batch job, D54) | Built: extract, generate, recheck, load for CS203 and CS311 |
-| **Community Pool** | Give-to-get sharing, clustering, ranking by gaps (D1–D7) | Empty placeholder; only if time allows (D35) |
+| **Question Generator** | Turns course slides and review material into cited items (batch job, D54) | Built: extract, generate, recheck, load for CS203, CS311, CS301, ECON101 (D75) and CS201 (D86) |
+| **Community Pool** | Give-to-get sharing, grouping similar questions, ranking by what the learner is missing (D1–D7, D79) | Share, browse, copy and rank built (D79); votes and reports planned |
 
 Two rules apply (D52):
 
@@ -59,12 +59,12 @@ Two rules apply (D52):
 
 | Component | Responsibility | Status |
 |---|---|---|
-| **React SPA** | Home (due count, one card per course), Review (due list grouped by course topic; recall, verdict, Hard / Good / Easy) and Items (personal items, with a course and topic picker) screens. Holds no business rules. Types come from the backend's OpenAPI spec (`npm run gen:api`). | Built; runs on the Vite dev server. Courses & topics, Write first and Community pool screens are planned. |
-| **API layer** | REST routes `/api/health`, `/api/courses`, `/api/topics/{id}/start`, `/api/topics/{id}/study`, `/api/topics/{id}/journey` (+ `/progress`), `/api/items`, `/api/reviews/due`, `/api/reviews`, `/api/reviews/{id}/outcome`; validation; the current user; the grader dependency. | Built. `get_current_user` verifies the Firebase ID token (`app/api/auth.py`, D62) and creates the `users` row on first sign-in; a request without a token acts as the development stub user `AUTH_STUB_UID` if set, else gets 401. |
-| **Courses & Content** | `courses`, `topics`, `revision_items`, `learner_items`, `learner_topics`, `topic_journeys`, `journey_progress`. Lists courses and topics; every course ends with a General Review topic. Adds personal items under a course topic or General Review (D56), edits and removes them (D46); lists a learner's set; starts a topic (D47); lists a topic's questions and answers for study (D63); stores and serves topic learning journeys and each learner's progress through them (D64); stores generator output, skipping questions a topic already has. | Built (join course planned) |
+| **React SPA** | Home (due count, one card per course), Review (due list grouped by course topic; recall, verdict, Hard / Good / Easy) and Items (personal items, with a course and topic picker) screens. Holds no business rules. Types come from the backend's OpenAPI spec (`npm run gen:api`). | Built; runs on the Vite dev server. Courses & topics (with learn sessions) and Community (D79) screens are built too; Write first is planned. |
+| **API layer** | REST routes `/api/health`, `/api/courses` (+ `/join`, `/public`, `/{id}/join`, `/{id}/language`), `/api/topics/{id}/start`, `/api/topics/{id}/study`, `/api/topics/{id}/journey` (+ `/progress`), `/api/items`, `/api/reviews/due`, `/api/reviews/upcoming`, `/api/reviews`, `/api/reviews/{id}/outcome`; validation; the current user; the grader dependency. | Built. `get_current_user` verifies the Firebase ID token (`app/api/auth.py`, D62) and creates the `users` row on first sign-in; a request without a token acts as the development stub user `AUTH_STUB_UID` if set, else gets 401. |
+| **Courses & Content** | `courses`, `topics`, `revision_items`, `learner_items`, `learner_topics`, `course_members`, `topic_journeys`, `journey_progress`. Joins a learner to a university course by its codes or to a public word list, storing the student ID unseen (D43, D74); lists the learner's joined courses and topics; every course ends with a General Review topic. Adds personal items under a course topic or General Review (D56), edits and removes them (D46); lists a learner's set; starts a topic (D47); lists a topic's questions and answers for study (D63); stores and serves topic learning journeys and each learner's progress through them (D64); stores generator output, skipping questions a topic already has. | Built |
 | **Review Engine** | `review_states`, `review_log`. Due list by calendar date in UTC+7 (D48–D49); exact-match shortcut (D30); grader call with self-mark fallback (D31); SM-2 on the button press (D23, D51). | Built (real grader planned) |
 | **Question Generator** | Reads PDFs with PyMuPDF, OCRs image-only pages with Tesseract, asks Gemini for items, keeps only items whose quote is on the cited page (D9, D54), writes them to JSON files for review, then loads accepted ones through Courses & Content. Refuses courses whose manifest names no approval decision. | Built |
-| **Community Pool** | Sharing, clustering with pgvector, gap ranking; never exposes another learner's mastery (D3–D5). | Planned |
+| **Community Pool** | Sharing per course, grouping by question text (no embeddings, D79), ranking by what is missing and by how many classmates learnt a question (D83); never exposes another learner's mastery or name (D3–D5). | Built (D79); votes and reports planned |
 | **PostgreSQL + pgvector** | All tables. Schema changes by hand-written Alembic migrations. | Docker container now; Cloud SQL from Sprint 3 |
 | **Slides folder** | Course PDFs, the OCR text cache and generated items (`slides/<course>/`, git-ignored, mounted into the container). | Local folder now; Cloud Storage later if needed |
 | **Gemini** | Generates slide-grounded items (free tier, course material only, D55) and grades answers (`gemini-3.5-flash-lite`, D60–D61). | Both built on the free-tier key; real learners are graded on it too, with a notice at sign-in (D65) |
@@ -106,7 +106,7 @@ A three-tier client–server system is a layered system spread over three machin
 
 Why three tiers satisfies the needs above:
 
-- **The rules run where learners cannot touch them** (needs 1 and 3). Grading, scheduling and privacy rules all run on the server. The exact-match check, the grader call and the SM-2 update happen in `review.submit_answer` and `review.record_outcome`; the browser only sends the typed answer and the button pressed.
+- **The rules run where learners cannot touch them** (needs 1 and 3). Grading, scheduling and privacy rules all run on the server. The exact-match check, the grader call and the SM-2 update happen in `review.grade_answer` and `review.schedule_next_review`; the browser only sends the typed answer and the button pressed.
 - **Secrets stay on the server** (need 2).
 - **One shared database** (need 4).
 - **Each tier can change on its own.** The React app was restyled (SnowLearning design) without touching the backend.
@@ -132,8 +132,8 @@ The first plan (in `feasibility_report.md`) put four strict layers inside the ba
 ### Step 3: what the module split buys
 
 - **Changes stay local** (needs 5 and 6). Building the review loop added `review_states` and `review_log` inside the Review Engine; Courses & Content only gained a read function (`get_set_item`), and how items are stored did not change. The generator stores items only through `courses.find_topic` and `courses.add_slide_items`, and owns no tables.
-- **Privacy by structure** (need 1). Only the Review Engine owns review state. When the pool is built, it can get gap information only through an interface that returns aggregates (`gap_signals`, an open question in `decisions.md`), never by reading `review_states`.
-- **Room to grow.** A later feature such as the Pomodoro timer becomes a new module instead of code spread across the existing ones.
+- **Privacy by structure** (need 1). Only the Review Engine owns review state. The pool (D79, D83) reads review data only through `review.reviewed_learner_items`, which says whether each set entry has been reviewed, never how well; it turns that into counts of at least three classmates for the Most learnt ranking. If gap ranking by mastery is added, it can get that only through an interface that returns aggregates (`gap_signals`, an open question in `decisions.md`), never by reading `review_states`.
+- **Room to grow.** A new feature becomes a new module instead of code spread across the existing ones. The Pomodoro timer (D87) is an example on the frontend: its rules and screens are in `src/lib/focus.ts` and `src/focus/`, and the learn and review pages only report what was finished.
 
 ### Trade-offs we accept
 
@@ -154,28 +154,29 @@ The sketch shows what talks to what. This view shows what each module offers, wh
 
 | Module | Public interface (built) | Hides | Owns |
 |---|---|---|---|
-| **Courses & Content** | `list_courses`, `start_topic`, `study_topic`, `save_journey`, `get_journey`, `save_progress`, `add_personal_item`, `list_set_items`, `get_set_item`, `update_own_item`, `remove_from_set`, `find_topic`, `add_slide_items`; errors `ItemNotInSet`, `NotItemAuthor`, `TopicNotFound`, `JourneyNotFound`, `InvalidProgress` | The item model, set membership, duplicate-question detection | `courses`, `topics`, `revision_items`, `learner_items`, `learner_topics`, `topic_journeys`, `journey_progress` |
-| **Review Engine** | `due_items`, `submit_answer`, `record_outcome`; the `Grader` protocol, `GraderUnavailable`, `GeminiGrader`, `NoGrader`; errors `ItemNotDue`, `ReviewNotFound`, `OutcomeAlreadyRecorded`, `InvalidOutcome` | Answer normalisation, SM-2 numbers, the UTC+7 calendar date | `review_states`, `review_log` |
+| **Courses & Content** | `join_course`, `join_public_course`, `public_courses`, `list_courses`, `start_topic`, `study_topic`, `save_journey`, `get_journey`, `save_progress`, `add_personal_item`, `list_set_items`, `get_set_item`, `update_own_item`, `remove_from_set`, `set_course_language`, `shown_question`, `find_topic`, `add_slide_items`, `ensure_course`, `add_word_items`, `course_set_links`, `has_joined`; errors `ItemNotInSet`, `NotItemAuthor`, `TopicNotFound`, `JourneyNotFound`, `InvalidProgress`, `UnknownUniversity`, `UnknownCourse`, `CourseNotFound`, `InvalidStudentId`, `CourseNotJoined`, `LanguageNotAvailable` | The item model, set membership, duplicate-question detection | `courses`, `topics`, `revision_items`, `learner_items`, `learner_topics`, `course_members`, `topic_journeys`, `journey_progress` |
+| **Review Engine** | `due_items`, `upcoming_reviews`, `grade_answer`, `schedule_next_review`, `reviewed_learner_items`; the `Grader` protocol, `GraderUnavailable`, `GeminiGrader`, `NoGrader`; errors `ItemNotDue`, `ReviewNotFound`, `OutcomeAlreadyRecorded`, `InvalidOutcome` | Answer normalisation, SM-2 numbers, the UTC+7 calendar date | `review_states`, `review_log` |
 | **Question Generator** | `generate_topic`, `load_topic`; the `ItemGenerator` protocol; `NotApprovedForGemini`; CLI `python -m app.modules.generator extract/generate/recheck/load` | Course manifests and approvals, PDF extraction and OCR, the prompt, the quote check | No tables; JSON files in `slides/<course>/generated/` |
-| **Community Pool** | none yet | | |
+| **Vocabulary** | `build_hsk`, `build_nawl`, `load`, `read`, `save`; CLI `python -m app.modules.vocabulary build/load` | Source formats, CC-CEDICT cleaning, reading choice, parts of about 50 words (D68) | No tables; cleaned cards in `backend/app/modules/vocabulary/data/` |
+| **Community Pool** | `share_course`, `stop_sharing`, `shared_course_ids`, `pool_view`, `copy_from_pool`, `MIN_COHORT`; errors `NotSharing`, `NotInPool`, `AlreadyCopied` | The give-to-get check, text clustering (`pool/clustering.py`), ranking, the k = 3 cohort rule; author IDs never leave it | `pool_shares`, `pool_copies` |
 | **API layer** (not a module) | Routes only | Firebase token check (`auth.py`), HTTP status mapping | `users` |
 
-Calls between modules today: Review Engine → Courses & Content (`list_set_items`, `get_set_item`); Question Generator → Courses & Content (`find_topic`, `add_slide_items`). Courses & Content calls no other module, so it is the one everything depends on and its interface had to settle first.
+Calls between modules today: Review Engine → Courses & Content (`list_set_items`, `get_set_item`); Question Generator → Courses & Content (`find_topic`, `add_slide_items`); Community Pool → Courses & Content (`course_set_links`, `has_joined`, `add_personal_item`) and → Review Engine (`reviewed_learner_items`, yes/no per set entry, for the Most learnt ranking, D83). Courses & Content calls no other module, so it is the one everything depends on and its interface had to settle first.
 
 ### One request through the code: answering an item
 
 The busiest path in the system; the sequence diagram in `UML_diagram.md` shows the same flow from the learner's side.
 
 1. **Browser.** The Review screen sends `POST /api/reviews` with `item_id` and the typed answer. The API client adds the Firebase ID token as `Authorization: Bearer`.
-2. **API layer.** FastAPI validates the body, `get_current_user` supplies the user, `get_grader` supplies the grader, and the route calls `review.submit_answer(session, user.id, item_id, answer, grader)`.
+2. **API layer.** FastAPI validates the body, `get_current_user` supplies the user, `get_grader` supplies the grader, and the route calls `review.grade_answer(session, user.id, item_id, answer, grader)`.
 3. **Review Engine.** Gets the item through `courses.get_set_item` (raises `ItemNotInSet` if it is not in this learner's set), checks it is due (`ItemNotDue` otherwise), then:
-   - if the normalised answer equals the normalised target, the verdict is Correct with source `exact_match` and the grader is not called (D30);
-   - otherwise it calls `grader.grade(question, target, answer, quote)`; if that raises `GraderUnavailable` (always, with `NoGrader`; with Gemini on an 8-second timeout (D40), a quota or network error, or an unusable response), there is no verdict and the source is `self_marked` (D31). A Gemini verdict has source `grader`, and the log row records the model that gave it (`grader_model`, D61).
+   - if the normalised answer equals the normalised target, or names the same short list terms in another order (`is_same_list`, D85), the verdict is Correct with source `exact_match` and the grader is not called (D30);
+   - otherwise it calls `grader.grade(question, target, answer, quote)`; if that raises `GraderUnavailable` (always, with `NoGrader`; with Gemini on an 8-second timeout (D40), a quota or network error that one retry within the 8 seconds did not clear (D85), or an unusable response), there is no verdict, the source is `self_marked` (D31) and the cause is stored in `grader_error`. A Gemini verdict has source `grader`, and the log row records the model that gave it (`grader_model`, D61).
 
    It adds a review-log row with the verdict and the EF and interval before, and returns the verdict, reason and target answer. **The schedule is not changed.**
 4. **API layer.** Commits the transaction and returns the attempt; domain errors become 404 or 409.
 5. **Browser.** Shows the verdict, or the target answer with self-mark buttons. The learner may press "I was right", then Hard / Good / Easy, or Next after Not quite.
-6. **Second request.** `POST /api/reviews/{review_id}/outcome` with the button pressed. `review.record_outcome` maps it to an SM-2 quality (D23), applies `sm2` (D51), creates or updates the review state, completes the log row and returns the next due date and interval.
+6. **Second request.** `POST /api/reviews/{review_id}/outcome` with the button pressed. `review.schedule_next_review` maps it to an SM-2 quality (D23), applies `sm2` (D51), creates or updates the review state, completes the log row and returns the next due date and interval.
 
 Splitting grading from scheduling means an override never has to undo an update, and a learner who closes the tab after seeing the verdict leaves the schedule unchanged (the item stays due).
 
@@ -211,7 +212,7 @@ Only the adapters and settings know which column they are in: switching the grad
 |---|---|
 | **Privacy** (D3–D5, D21, D43, D55) | Mastery data stays inside the Review Engine; the API returns only the learner's own due dates. No endpoint returns a student ID. Only course material goes to the Gemini free tier; grading prompts (learner answers) will go to Vertex AI. |
 | **Low cost** (D26) | The backend scales to zero on Cloud Run; a Flash model for generation (D55) and the cheapest Flash tier for grading; the exact-match shortcut skips Gemini for identical answers (D30); generation runs once per topic as a batch. |
-| **Responsiveness** | Only `submit_answer` will wait on Gemini, capped at 8 seconds before self-marking (D40). The due list, outcomes and items are plain database queries. |
+| **Responsiveness** | Only `grade_answer` will wait on Gemini, capped at 8 seconds before self-marking (D40). The due list, outcomes and items are plain database queries. |
 | **Maintainability for one developer** | One repository, one backend language, modules with narrow interfaces (D52), frontend types generated from the OpenAPI spec. |
 | **Testability** | Pure SM-2 and normalisation functions; the grader and generator are protocols replaced by fakes in tests (`app.dependency_overrides[get_grader]`); each test runs in a rolled-back transaction on a separate test database. |
 | **Trustworthy content** (D9, D54) | The generator rejects any item whose quote is not on the cited page, and a person reviews the file before `load`. |
@@ -227,7 +228,7 @@ Only the adapters and settings know which column they are in: switching the grad
 
 ## Risks this architecture must handle
 
-- **LLM grading latency.** Every non-exact answer will wait on Gemini. Handled by an 8-second timeout with no retry and the self-mark fallback (D31, D40), which also covers free-tier quota errors (15 requests a minute, D61).
+- **LLM grading latency.** Every non-exact answer will wait on Gemini. Handled by an 8-second timeout (one retry inside it on a rate-limit or overload error, D85) and the self-mark fallback (D31, D40), which also covers free-tier quota errors (15 requests a minute, D61).
 - **Cold starts.** After an idle period Cloud Run starts a new container. Keeping imports light (no scikit-learn, D18) keeps this short. PyMuPDF and Tesseract are used only by the batch job.
 - **LLM cost.** Grading cost grows with every answer. The pilot is capped at about 50 learners (D26); the exact-match shortcut removes some calls; the free tier costs nothing, and its rate limits turn overload into self-marking rather than a bill (D65).
 - **Module boundaries eroding under deadline pressure.** Nothing technical stops a module importing another's `models`. The rule is in `CLAUDE.md` and the module docstrings, and a routine change touching three or more modules is the signal to rethink the boundary (D52).

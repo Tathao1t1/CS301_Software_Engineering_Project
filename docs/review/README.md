@@ -1,200 +1,166 @@
-# Code review: the ~55 lines to walk through with the professor
+# Code review: one continuous 50-line segment
 
-Reviewed 2026-11-25 on branch `items_slice`, working tree (most of the work is uncommitted, so `git diff main...HEAD` would show only the first commit).
+**Segment:** `backend/app/modules/review/service.py`, **lines 138–188** (51 lines, no gaps), the body of `submit_answer` in the Review Engine.
 
-Method: the two-axis review from `.claude/skills/two-axis-review/` (adapted from mattpocock/skills `code-review`), done by hand in one session, not with its two subagents.
+Reviewed on branch `items_slice`, working tree. Line numbers checked against the file on 2026-11-27. The walkthrough guide for the same lines is `docs/code_review/README.md`. This file holds the review findings.
 
-- **Standards**: does the code follow `CLAUDE.md` and `docs/planning/decisions.md`, plus a baseline of Fowler code smells (always judgement calls)?
+Method: the two-axis review from `.claude/skills/two-axis-review/`, done by hand.
+
+- **Standards**: does the code follow `CLAUDE.md` and `docs/planning/decisions.md`, plus Fowler code smells (judgement calls)?
 - **Spec**: does the code do what the decisions (D-numbers) ask?
 
-The two axes are reported separately and not ranked against each other.
+## Why this segment
+
+The review focuses on how the four modules connect. Courses & Content is the hub: the Review Engine and the Question Generator both call its interface, and it imports neither of them. The Community Pool is empty for now. The full map, with every cross-module call, is in `docs/code_review/README.md` §1.
+
+No 50 continuous lines can show all four modules, so the segment is the busiest connection point. `submit_answer` calls Courses (line 138), reads Review's own state (139), goes through the `Grader` protocol to Gemini (153) and writes Review's own log (168), all in one request. Findings #1, #4 and #7 are about those boundaries.
+
+## The segment
+
+```python
+138      item = courses.get_set_item(session, user_id, item_id)
+139      state = session.get(ReviewState, item.learner_item_id)
+140      if _due_on(item, state) > today:
+141          raise ItemNotDue
+142
+143      verdict: Verdict | None
+144      source: VerdictSource
+145      reason: str | None = None
+146      model: str | None = None
+147      if not typed_answer.strip():
+148          verdict, source = "not_quite", "skipped"
+149      elif is_exact_match(typed_answer, item.answer):
+150          verdict, source = "correct", "exact_match"
+151      else:
+152          try:
+153              graded = grader.grade(
+154                  question=item.question,
+155                  target=item.answer,
+156                  answer=typed_answer,
+157                  quote=item.source_quote,
+158              )
+159          except GraderUnavailable:
+160              verdict, source = None, "self_marked"
+161          else:
+162              verdict, source = ("correct" if graded.correct else "not_quite"), "grader"
+163              reason = graded.reason
+164              model = graded.model
+165      if peeked and state is not None:  # shown as graded, scheduled as Not quite (D58, D67)
+166          source = "peeked"
+167
+168      entry = ReviewLog(
+169          learner_item_id=item.learner_item_id,
+170          user_id=user_id,
+171          typed_answer=typed_answer,
+172          verdict=verdict,
+173          verdict_source=source,
+174          grader_reason=reason,
+175          grader_model=model,
+176          peeked=peeked,
+177          ease_factor_before=state.ease_factor if state else sm2.NEW_ITEM.ease_factor,
+178          interval_days_before=state.interval_days if state else sm2.NEW_ITEM.interval_days,
+179      )
+180      session.add(entry)
+181      session.flush()
+182      return Attempt(
+183          review_id=entry.id,
+184          verdict=verdict,
+185          verdict_source=source,
+186          reason=reason,
+187          target_answer=item.answer,
+188      )
+```
 
 ## At a glance
 
-| # | Where | Lines | Topic | Axis | Finding | Severity |
-|---|---|---|---|---|---|---|
-| 1 | `backend/app/modules/review/service.py` | 147–166 | Verdict decision | Spec | Learner answers reach the Gemini free tier and nothing stops this in production (D26, D55) | **Accepted 2026-11-25** (D65: free tier + notice at sign-in) |
-| 2 | `backend/app/modules/review/service.py` | 213–234 | Outcome rules | Standards | `result` + `i_was_right` encode one choice in two fields (possible Data Clump) | Judgement call |
-| 3 | `backend/app/modules/review/sm2.py` | 35–48 | SM-2 | Spec | Matches D51; Not quite also resets `repetitions` to 0, which D51 does not state | Confirm |
-| 4 | `backend/app/modules/courses/service.py` + `migrations/versions/0003_review_state_and_log.py` | 316 + 21–27 | Module boundary | Standards | A database cascade deletes Review-owned rows when Courses deletes a set entry (D52) | **Discuss** |
-| 5 | `backend/app/api/deps.py` | 59 | Commit convention | Standards | A dependency commits; the convention is that only routes commit | Minor |
-| 6 | `backend/app/modules/courses/service.py` | 318–321 | Removing an item | Standards | Checks for other users of a personal item, which can't happen today (possible Speculative Generality) | Minor |
-
-Items 1–4 are the ~55 lines to review. 5 and 6 are if time allows.
-
----
-
-## 1. Deciding the verdict: `review/service.py:147-166`
-
-**What it does.** The whole grading policy in one block, in priority order:
-
-```python
-if peeked and state is not None:
-    verdict, source = "not_quite", "peeked"          # D58
-elif not typed_answer.strip():
-    verdict, source = "not_quite", "skipped"         # D59, "I don't know"
-elif is_exact_match(typed_answer, item.answer):
-    verdict, source = "correct", "exact_match"       # D30
-else:
-    try:
-        graded = grader.grade(question=..., target=..., answer=typed_answer, quote=...)
-    except GraderUnavailable:
-        verdict, source = None, "self_marked"        # D31, timeout or 429
-    else:
-        verdict, source = ("correct" if graded.correct else "not_quite"), "grader"
-```
-
-**Finding (Spec, high).** The `grader.grade(...)` call sends the learner's typed answer to Gemini. D26 and D55 say learner data never goes to the free tier, and today the grader runs on the free-tier key (D61). Settings already refuse to start in production with the stub user or the emulator (`backend/app/config.py:35`), but there's no matching check for the grader. Once deployed, nothing in the code stops real students' answers going to the free tier.
-
-**Questions for the professor**
-- Is the order right? For example, should a blank answer on a peeked item count as "skipped" or "peeked"? (Today it's "peeked" if the item was reviewed before.)
-- Is a startup check enough, or should the grader itself refuse to run on an API key in production?
-
-**Resolution (2026-11-25): accepted, with conditions.** To keep a class project at zero cost, **D65** (amends D26, D55, D61) grades real learners on the **Gemini free tier**, with no Vertex AI and no paid tier. Only the typed answer goes out, together with the question, target answer and slide quote. Names, emails, user IDs and student IDs are never sent, and review results stay in the app.
-
-What was done:
-- **Notice:** `frontend/src/auth/SignInPage.tsx` now tells learners, before they sign in, that typed answers are graded by Google's free Gemini service, may be used by Google and read by its reviewers, and shouldn't contain personal information.
-- **No startup block:** a paid-tier check was added and then removed, since the free key is now allowed in production.
-
-What we accept:
-- The free tier allows about 15 grading requests a minute plus a daily cap. At busy times before finals, attempts fall back to self-marking (D31).
-- Moving to the paid tier later needs only a new key (about $5–20 a month, $5 minimum prepay). The Google Cloud $300 trial credit doesn't cover the Gemini API.
-
-**Question for the professor:** is a notice at sign-in enough, or does FUV need to approve sending students' answers to Google's free tier?
+| # | Lines | Topic | Axis | Finding | Severity |
+|---|---|---|---|---|---|
+| 1 | 138–141 | Module boundary | Standards | Review reads items only through `courses.get_set_item`, which also checks ownership (D52) | ✔ Conforms |
+| 2 | 147–166 | Verdict order | Spec | Blank, then exact match, then grader; peeking on a reviewed item changes only the source (D67) | Resolved 2026-11-27 |
+| 3 | 151–164 | Gemini call | Spec | Learner answers reach the Gemini free tier | **Accepted** (D65, notice at sign-in) |
+| 4 | 139 + 153 | Transaction | Standards | The database transaction stays open during the Gemini call (up to 8 s) | Minor |
+| 5 | 143–166 | Method size | Standards | The verdict policy is inline; could be a pure `_decide_verdict` function (Long Method) | Judgement call |
+| 6 | 177–178 | Before-snapshot | Standards | Duplicates the `state or sm2.NEW_ITEM` logic in `record_outcome`, and logs no `repetitions_before` | Minor |
+| 7 | 180–181 | Commit convention | Standards | `flush()`, never `commit()`: the route owns the transaction | ✔ Conforms |
 
 ---
 
-## 2. Which buttons fit which verdict: `review/service.py:213-234`
+## 1. Review → Courses & Content (138–141) ✔
 
-**What it does.** Checks that the button pressed fits the verdict, and refuses to record the same review twice.
+`courses.get_set_item` is the Courses public interface. Review never queries `revision_items` or `learner_items` itself, as D52 requires. The same call checks ownership: an item outside the learner's set raises `courses.ItemNotInSet`, which the route maps to 404. `learner_item_id` is the only key shared between the two modules. Lines 140–141 enforce D49 (only due items can be reviewed), and `_due_on` treats an item with no state row as due from the day it was added (D47).
 
-```python
-# A state due in the future means another attempt on this item was recorded meanwhile.
-if entry.completed_at is not None or (state is not None and state.due_on > today):
-    raise OutcomeAlreadyRecorded
+## 2. The order of the verdict checks (147–166): resolved by D67
 
-rated = result != "not_quite"
-if entry.verdict_source in ("peeked", "skipped"):
-    if rated or i_was_right: raise InvalidOutcome   # no override (D58, D59)
-elif entry.verdict is None:                         # self-marked (D31)
-    if i_was_right: raise InvalidOutcome
-    entry.verdict = "correct" if rated else "not_quite"
-elif entry.verdict == "correct":
-    if not rated or i_was_right: raise InvalidOutcome
-else:                                               # grader said Not quite
-    if rated != i_was_right: raise InvalidOutcome
-    entry.overridden = i_was_right
+```
+blank answer                      → Not quite (skipped)   D59
+exact match after normalising     → Correct               D30
+otherwise                         → ask the grader
+then: peeked on a reviewed item   → source becomes peeked: verdict shown, only Not quite recorded   D58, D67
 ```
 
-| Verdict source | Allowed presses |
-|---|---|
-| peeked / skipped | Not quite only |
-| self-marked (verdict empty) | Hard / Good / Easy ("I was right") or Not quite ("I was wrong") |
-| grader: Correct | Hard / Good / Easy |
-| grader: Not quite | Not quite, or `i_was_right` + Hard / Good / Easy |
+**Finding (Spec, was "confirm").** In the first version, peeking on a reviewed item was checked first and gave Not quite without grading, so a learner who then typed the answer correctly still saw "Not quite". The order was also written down nowhere.
 
-**Finding (Standards, judgement call: possible Data Clump).** `result` and `i_was_right` always travel together and together encode one choice. Most branches exist only to reject combinations that make no sense. A single value (`hard | good | easy | not_quite | i_was_right_hard | …`, or a small type) would make those combinations impossible to send.
+**Resolution (2026-11-27), D67.** The answer is now graded as usual, so the screen shows the real result, with a note that it still counts as Not quite. Lines 165–166 then change only the source to `peeked`, so `record_outcome` accepts only Not quite and the item comes back tomorrow. The log keeps the real verdict with quality 2. Cost: a peeked answer that isn't an exact match now uses one grading request. Tests: `test_peeking_at_a_reviewed_item_shows_correct_but_counts_as_not_quite` and `test_peeking_at_a_reviewed_item_asks_the_grader_when_not_an_exact_match` in `backend/tests/test_reviews.py`.
 
-**Also worth explaining.** Line 214 spots a stale attempt from `state.due_on > today`. It works because every outcome moves the due date at least one day ahead, but that's an unstated rule.
+## 3. Review → Grader → Gemini (151–164): accepted under D65
 
-**Questions for the professor**
-- Two flags with validation, or one combined value: which is clearer?
-- Is relying on "due date in the future" to detect duplicates acceptable, or should the log row record which state version it was graded against?
+`grader` is injected by the API layer (`get_grader`, `api/routes/reviews.py:16-25`). This code knows only the `Grader` protocol, so `GeminiGrader`, `NoGrader` and test fakes are interchangeable (dependency inversion). A timeout (8 s, D40) or rate limit raises `GraderUnavailable`, and the learner marks their own answer (D31), so an outside failure never fails the request.
 
----
+**Finding (Spec).** Line 156 sends the learner's typed answer to Gemini, and the key is on the free tier. D26 and D55 originally said learner data never goes there.
 
-## 3. SM-2: `review/sm2.py:35-48`
+**Resolution (2026-11-25).** D65 (amends D26, D55, D61) accepts the free tier for grading to keep the project at zero cost. Only the typed answer, question, target and slide quote go out, never names, emails or IDs. `frontend/src/auth/SignInPage.tsx` tells learners this before they sign in. At busy times the free tier's 15 requests a minute push attempts to self-marking.
 
-**What it does.** The scheduling algorithm, as pure functions with no database and no clock.
+**Question for the professor:** is a notice at sign-in enough, or does FUV need to approve it?
 
-```python
-if quality < QUALITY_HARD:                       # Not quite (q = 2)
-    return Schedule(ease_factor=current.ease_factor, interval_days=1, repetitions=0)
+## 4. The transaction stays open during the Gemini call (139 + 153)
 
-miss = 5 - quality
-ease_factor = max(MIN_EASE_FACTOR,
-                  round(current.ease_factor + (0.1 - miss * (0.08 + miss * 0.02)), 4))
-repetitions = current.repetitions + 1
-if repetitions == 1:   interval_days = 1
-elif repetitions == 2: interval_days = 6
-else:                  interval_days = int(current.interval_days * ease_factor + 0.5)
-```
+Line 139 runs a query, which starts a database transaction and takes a pooled connection. That connection stays checked out while line 153 waits for Gemini, for up to 8 s. The engine uses SQLAlchemy's default pool (5 connections plus 10 overflow, `infra/db.py:8`), so about 15 learners waiting on Gemini at the same moment would make the next request wait for a connection.
 
-**Check against D51:** EF starts at 2.5 with a floor of 1.3 ✔ · EF only changes when q ≥ 3 ✔ · I(1)=1, I(2)=6, I(n)=I(n−1)×EF′ ✔ · rounded to the nearest day ✔ · Not quite gives 1 day with EF unchanged ✔
+**Finding (Standards, minor).** Harmless at about 50 learners and 15 grading requests a minute, but the coupling is invisible in the code. The fix would read the item, call the grader with no transaction open, then write the log, which means the route or the service would have to manage the session in two steps.
 
-**Finding (Spec, confirm).** Not quite also sets `repetitions = 0`, so after a miss the item goes 1 → 6 → … again. That's classic SM-2, but D51 only says "resets the interval to 1 day".
+**Question for the professor:** worth changing now, or note it as a known limit?
 
-**Worked example for the whiteboard** (Good every time, q = 4, so EF stays 2.5): 1 day → 6 → 15 → 38. One Not quite → 1 → 6 → …
+## 5. Inline verdict policy (143–166), judgement call
 
-**Question for the professor:** after a lapse, a full restart or a gentler one? Record the answer in D51 either way.
-
----
-
-## 4. The module boundary: `courses/service.py:316` and migration `0003:21-27`
-
-**What it does.** Removing an item from a learner's set (D46) deletes the `learner_items` row in Courses & Content:
+The verdict policy is mixed in with loading and logging. Pulled out as
 
 ```python
-# courses/service.py:316
-session.delete(link)
+def _decide_verdict(item, state, typed_answer, peeked, grader) -> tuple[Verdict | None, VerdictSource, str | None, str | None]
 ```
 
-The Review Engine's tables point at that row with a database-level cascade:
+it could be unit-tested without a database. Against that: the function is 50 lines, reads top to bottom, and every branch is already covered through the API tests (`backend/tests/test_reviews.py`).
 
-```python
-# migrations/versions/0003_review_state_and_log.py:21-27
-def _learner_item(**kwargs) -> sa.Column:
-    return sa.Column(
-        "learner_item_id", sa.Uuid(),
-        sa.ForeignKey("learner_items.id", ondelete="CASCADE"),
-        **kwargs,
-    )
-# used by both review_states and review_log
-```
+## 6. The "before" snapshot (177–178)
 
-So one delete in Courses also deletes the item's `review_states` row **and its whole `review_log` history**.
+`state.x if state else sm2.NEW_ITEM.x` appears twice here and again, as `sm2.Schedule(...) if state else sm2.NEW_ITEM`, in `record_outcome` (lines 237–241). If the defaults for a new item change, both places must agree. The log also stores EF and interval before, but not `repetitions`, which SM-2 uses to choose 1 day, 6 days or I×EF, so a log row can't fully replay the schedule.
 
-**Finding (Standards, D52: discuss).** D52 says each module owns its tables and other modules never touch them. Here Courses never queries Review's tables, but its delete changes them through the database. The cascade is deliberate, explained in the `review/models.py` docstring, and tested (`backend/tests/test_reviews.py:320`). Still, the dependency lives in the database, not in either module's interface.
+**Finding (Standards, minor: Duplicated Code).** A small helper such as `_schedule_of(state) -> sm2.Schedule` would remove the duplication. Adding `repetitions_before` is a migration, so do it only if replaying the log matters.
 
-**Why not just call Review?** The obvious fix, Courses calling `review.forget(...)`, would create an import cycle: Review already imports Courses (`review/service.py:15`). The other options:
+## 7. `flush()`, not `commit()` (180–181) ✔
 
-| Option | Effect on D52 | Cost |
-|---|---|---|
-| Keep the database cascade (today) | The dependency is in the database, written down in a docstring | None |
-| The route calls `review.forget(...)`, then `courses.remove_from_set(...)` | Each module deletes only its own rows; the API layer coordinates | One more call per route; easy to forget in a new route |
-| Courses raises an event that Review listens to | Cleanest separation | Overkill at this size |
-
-**Second question: should the log be deleted?** D46 says removing deletes the *review state*. It says nothing about the *log*, and D61 wants log rows kept so grader models can be compared. Changing the log's foreign key to `SET NULL`, or dropping it, would keep that history.
-
-**Questions for the professor**
-- Is a database cascade an acceptable way to cross a module boundary under D52?
-- Should removing an item erase its review history?
-
----
-
-## 5. A dependency that commits: `api/deps.py:59` (minor)
-
-`get_current_user` calls `session.commit()` after creating the user on first sign-in. `CLAUDE.md` says services don't commit and routes do. It's defensible, since the user row should persist even if the route then fails, but it's an exception nobody has written down. **Follow-up:** either note the exception in `CLAUDE.md` or use a separate session for user creation.
-
-## 6. Checking for other users of a private item: `courses/service.py:318-321` (minor)
-
-`remove_from_set` deletes a personal item only if no other learner has it in their set. Personal items are private to their author today (D56), so that case can only come from the pool (D1–D7), which isn't built. **Follow-up:** keep it if the pool is still planned (and say so in a comment), otherwise simplify.
+`flush()` gives the log row its `id` for the response without ending the transaction. The route commits after the call succeeds, as `CLAUDE.md` requires, so one request is one transaction. The schedule doesn't change here: it changes in `record_outcome`, after the learner has seen the verdict and can say "I was right" (D50).
 
 ---
 
 ## Summary
 
-- **Standards: 4 findings.** The worst is #4, a database cascade crossing the D52 module boundary and wiping review history.
-- **Spec: 2 findings.** #1 (learner answers reaching the Gemini free tier) is accepted under D65, with a notice at sign-in; #3 (reset after a lapse) needs confirming.
+- **Standards:** 2 conformances (#1, #7), 3 minor or judgement findings (#4, #5, #6).
+- **Spec:** #3 accepted under D65; #2 resolved by D67.
 
 ## Follow-up checklist
 
-- [x] **#1** Record D65 (free tier for grading, no Vertex AI or paid tier) and add the notice on the sign-in page
-- [ ] **#1** Before the pilot: ask FUV (or the professor) whether sending students' answers to the Gemini free tier needs approval
-- [ ] **#2** Decide: keep `result` + `i_was_right`, or one combined value
-- [ ] **#3** Confirm the full restart after Not quite and add it to D51
-- [ ] **#4** Decide: keep the cascade, or have the route call Review first; record it as a decision
-- [ ] **#4** Decide whether removing an item keeps its `review_log` rows (D46 / D61)
-- [ ] **#5** Write down the commit-in-a-dependency exception, or remove it
-- [ ] **#6** Keep or simplify the other-users check, depending on the pool plans
-- [ ] Commit the work, then run `/two-axis-review main` for a full two-subagent pass
+- [x] **#2** Verdict order settled and recorded in D67
+- [ ] **#3** Before the pilot: ask FUV (or the professor) whether the free-tier notice is enough
+- [ ] **#4** Decide: split the read / grade / write transaction, or record it as a known limit
+- [ ] **#5** Decide whether to extract `_decide_verdict`
+- [ ] **#6** Add a `_schedule_of(state)` helper; decide on `repetitions_before`
+
+## Appendix: findings outside the segment (from the 2026-11-25 pass)
+
+These were in the earlier, non-continuous version of this review. They are outside lines 138–188, so they are not part of the session, but they are still open.
+
+- `review/service.py:213-234`: `result` + `i_was_right` encode one choice in two fields (possible Data Clump); duplicates are detected from `state.due_on > today`, an unstated rule.
+- `review/sm2.py:35-48`: Not quite also resets `repetitions` to 0, which D51 doesn't state. Confirm and record it.
+- `courses/service.py:316` + `migrations/versions/0003_review_state_and_log.py:21-27`: a database cascade deletes Review-owned `review_states` and `review_log` rows when Courses deletes a set entry (D52 boundary; D46 vs D61 on keeping the log).
+- `api/deps.py:59`: a dependency commits; the convention is that only routes commit.
+- `courses/service.py:318-321`: checks for other users of a personal item, which can't happen until the pool exists (possible Speculative Generality).

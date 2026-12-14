@@ -100,7 +100,7 @@ Open questions (the full list is in `decisions.md`; don't assume answers):
 
 Backlog wanted after the basic prototype (user, 2026-10-16):
 
-- A Pomodoro timer.
+- A Pomodoro timer. *(Built 2026-12-13, D87.)*
 - AI-generated multiple-choice questions as passive recall before typed recall. **This conflicts with D15** and would affect SM-2 quality, since MCQ answers can be guessed. It needs a decision change first.
 - The real UI must be designed carefully for UX.
 

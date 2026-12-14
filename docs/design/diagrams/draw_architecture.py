@@ -153,10 +153,10 @@ def overview(path):
 
 
 def modules(path):
-    s = Svg(1240, 520)
+    s = Svg(1240, 560)
     s.rect(40, 20, 1160, 50, fill="#fafafa", rx=4)
     s.text(56, 40, "API layer (not a module)", size=13, bold=True)
-    s.text(56, 58, "routes /api/courses, /api/items, /api/reviews · get_current_user · get_grader · owns the users table · never queries module tables", size=12)
+    s.text(56, 58, "routes /api/courses, /api/items, /api/reviews, /api/pool · get_current_user · get_grader · owns the users table · never queries module tables", size=12)
 
     cols = [
         ("Question Generator", "batch job (CLI)", False,
@@ -168,13 +168,13 @@ def modules(path):
          ["one item model (D45)", "set membership", "duplicate questions"],
          ["courses, topics,", "revision_items,", "learner_items"]),
         ("Review Engine", None, False,
-         ["due_items", "submit_answer", "record_outcome", "Grader (protocol)", "NoGrader"],
+         ["due_items", "upcoming_reviews", "grade_answer", "schedule_next_review", "reviewed_learner_items", "Grader (protocol)", "NoGrader"],
          ["answer normalisation", "SM-2 numbers (EF, interval)", "UTC+7 calendar date"],
          ["review_states,", "review_log"]),
-        ("Community Pool", "planned (D35)", True,
-         ["set_sharing", "pool", "fork", "vote", "report"],
-         ["give-to-get check,", "clustering, ranking,", "minimum cohort"],
-         ["sharing settings,", "votes, reports"]),
+        ("Community Pool", "D79, D83; votes, reports planned", False,
+         ["share_course", "stop_sharing", "shared_course_ids", "pool_view", "copy_from_pool"],
+         ["give-to-get check,", "text clustering, ranking,", "minimum cohort (k = 3)"],
+         ["pool_shares,", "pool_copies"]),
     ]
     W, GAP, X0, Y0, H = 215, 100, 40, 120, 350
     for i, (t, sub, dash, iface, hides, owns) in enumerate(cols):
@@ -200,7 +200,7 @@ def modules(path):
         cx = X0 + i * (W + GAP) + W / 2
         s.arrow([(cx, 70), (cx, Y0)])
     cx = X0 + 3 * (W + GAP) + W / 2
-    s.arrow([(cx, 70), (cx, Y0)], dashed=True)
+    s.arrow([(cx, 70), (cx, Y0)])
     # Generator -> Courses
     gx = X0 + W
     s.arrow([(gx, 230), (gx + GAP, 230)])
@@ -211,13 +211,19 @@ def modules(path):
     s.arrow([(rx, 230), (rx - GAP, 230)])
     s.text(rx - GAP / 2, 204, "list_set_items", size=10, anchor="middle", mono=True)
     s.text(rx - GAP / 2, 220, "get_set_item", size=10.5, anchor="middle", mono=True)
-    # Pool -> Review (planned)
-    px = X0 + 3 * (W + GAP)
-    s.arrow([(px, 300), (px - GAP, 300)], dashed=True)
-    s.text(px - GAP / 2, 274, "gap_signals", size=10.5, anchor="middle", mono=True, fill=GREY)
-    s.text(px - GAP / 2, 290, "(aggregates)", size=10.5, anchor="middle", italic=True, fill=GREY)
+    # Pool -> Courses, routed under the Review Engine
+    px = X0 + 3 * (W + GAP) + W / 2
+    courses_x = X0 + 1 * (W + GAP) + W / 2
+    s.arrow([(px, Y0 + H), (px, Y0 + H + 22), (courses_x, Y0 + H + 22), (courses_x, Y0 + H)])
+    s.text((px + courses_x) / 2, Y0 + H + 40, "course_set_links · has_joined · add_personal_item", size=10.5, anchor="middle", mono=True)
+    # Pool -> Review: yes/no per set entry, counted by the pool (D83)
+    rev_right = X0 + 2 * (W + GAP) + W
+    pool_left = X0 + 3 * (W + GAP)
+    s.arrow([(pool_left, 300), (rev_right, 300)])
+    s.text((pool_left + rev_right) / 2, 274, "reviewed_", size=10.5, anchor="middle", mono=True)
+    s.text((pool_left + rev_right) / 2, 290, "learner_items", size=10.5, anchor="middle", mono=True)
 
-    s.text(40, 500, "Arrows show which module calls which. A module reads and writes only its own tables; anything else goes through another module’s interface. Dashed: planned.", size=12, italic=True)
+    s.text(40, 540, "Arrows show which module calls which. A module reads and writes only its own tables; anything else goes through another module’s interface.", size=12, italic=True)
     s.save(path)
 
 

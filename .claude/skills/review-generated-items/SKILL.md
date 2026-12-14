@@ -1,13 +1,13 @@
 ---
 name: review-generated-items
-description: Run the Question Generator workflow for a course (CS203, CS311, CS301) — extract slides, generate items or learning journeys with Gemini, review the output with the user, recheck, and load into the database. Use when the user wants to generate, review, clean up, regenerate or load slide-derived revision items or learning journeys, or mentions `slides/<course>/generated/` or `slides/<course>/journeys/`.
+description: Run the Question Generator workflow for a course (CS203, CS311, CS301, ECON101, CS201) — extract slides, generate items or learning journeys with Gemini, review the output with the user, recheck, and load into the database. Use when the user wants to generate, review, clean up, regenerate or load slide-derived revision items or learning journeys, or mentions `slides/<course>/generated/` or `slides/<course>/journeys/`.
 ---
 
 # Generate, review and load slide-derived items
 
 The Question Generator is a batch job (D54): `generate` only writes JSON files, a person reviews them, and only then `load` puts accepted items into `revision_items`. Your job in this workflow is the review: read every accepted item against its page, propose what to delete or fix, and act only on what the user approves.
 
-All generator commands run inside the backend container. `<C>` is the course code (`CS203`, `CS311` or `CS301`); `--topic N` is numbered from 1 in manifest order (`backend/app/modules/generator/manifests.py`) and can be repeated.
+All generator commands run inside the backend container. `<C>` is the course code (`CS203`, `CS311`, `CS301`, `ECON101` or `CS201`); `--topic N` is numbered from 1 in manifest order (`backend/app/modules/generator/manifests.py`) and can be repeated.
 
 ## 0. Preconditions
 
@@ -50,6 +50,9 @@ The automatic checks (`pipeline.check`) already enforce: known format, length li
 |---|---|---|
 | Answer not supported by the quote or page | Answer adds a fact the page does not state | Drop, or fix the answer to what the page says |
 | Question not self-contained | "What does the figure show?", "in this lecture" | Drop or reword |
+| The question gives its answer away (D89) | "What is trained on the target data?" → "A classifier trained on the target data"; "the likelihood or the consequence?" | Ask it openly, without the answer's words or options |
+| More than one thing asked, or it is unclear which answer is wanted (D89) | "What is X, and why, and how many…?" | Keep the one idea that matters; state the situation and numbers it needs |
+| A gap sentence that no longer fits the question or answer (D89) | Question about the total cost, gap about "Technology B" | Rewrite the gap with the question |
 | Not short-answer (D15) | Yes/no, true/false, multiple choice, a list of five things | Drop or reword |
 | Answer is a formula (Open questions, D36/D53) | "Y = A·B + C̄" | Drop or reword as words |
 | Trivial or logistics | Course codes, lecture dates, "what is the title of…" | Drop |
@@ -82,7 +85,7 @@ Confirm with the user, then:
 docker compose exec backend python -m app.modules.generator load <C> --topic N
 ```
 
-This writes to the **dev** database through `courses.add_slide_items` and skips questions the topic already has, so it is safe to re-run. Consequence for items already loaded: an edited answer with the same question is skipped (the database keeps the old answer), and a reworded question is added as a second item next to the old one. Review before the first load. Loaded items are not in any learner's set until the "start topic" slice exists (D47).
+This writes to the **dev** database through `courses.add_slide_items` and skips questions the topic already has, so it is safe to re-run. Consequence for items already loaded: an edited answer with the same question is skipped (the database keeps the old answer), and a reworded question is added as a second item next to the old one. To reword or remove items that are already loaded, change the database first: back it up, update `question` and `answer` in place (learners keep their schedules) or delete the row (their history of it goes too), in one transaction, then `load`, which must report 0 new items. Review before the first load. Loaded items are not in any learner's set until the "start topic" slice exists (D47).
 
 ## Learning journeys (D64)
 
