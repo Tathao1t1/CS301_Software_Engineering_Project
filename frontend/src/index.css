@@ -49,6 +49,24 @@
   --sl-timeout-bg: #eaf1fa;
   --sl-timeout-border: #c4d6ec;
   --sl-timeout-ink: #2b425e;
+
+  /* Dashboard icon tiles and notices: a soft tile with a strong glyph */
+  --sl-tone-red: #e5484d;
+  --sl-tone-red-soft: #fdecec;
+  --sl-tone-yellow: #e2a400;
+  --sl-tone-yellow-soft: #fff6d6;
+  --sl-tone-green: #3fa864;
+  --sl-tone-green-soft: #e6f6ec;
+  --sl-tone-blue: #4a78c2;
+  --sl-tone-blue-soft: #e4edfb;
+  /* Memory levels 1–6 (D76): one teal ramp, light (Not yet) to dark (Long-term); flipped in dark mode. */
+  --sl-level-1: #8cd3cd;
+  --sl-level-2: #62c0ba;
+  --sl-level-3: #28a6a0;
+  --sl-level-4: #008b85;
+  --sl-level-5: #006e69;
+  --sl-level-6: #00524e;
+  --sl-shadow: 0 14px 32px -18px rgba(43, 94, 152, 0.35);
 }
 
 .dark {
@@ -74,9 +92,28 @@
   --sl-timeout-bg: rgba(147, 197, 253, 0.1);
   --sl-timeout-border: rgba(147, 197, 253, 0.24);
   --sl-timeout-ink: #cbd5e1;
+
+  --sl-tone-red: #ff8589;
+  --sl-tone-red-soft: rgba(229, 72, 77, 0.16);
+  --sl-tone-yellow: #f5c84c;
+  --sl-tone-yellow-soft: rgba(226, 164, 0, 0.16);
+  --sl-tone-green: #6fd393;
+  --sl-tone-green-soft: rgba(63, 168, 100, 0.16);
+  --sl-tone-blue: #93b8f5;
+  --sl-tone-blue-soft: rgba(74, 120, 194, 0.2);
+  --sl-level-1: #085955;
+  --sl-level-2: #147874;
+  --sl-level-3: #209993;
+  --sl-level-4: #42bab3;
+  --sl-level-5: #6ad6cf;
+  --sl-level-6: #a8eee8;
+  --sl-shadow: 0 14px 32px -18px rgba(0, 0, 0, 0.7);
 }
 
+/* Fluid scale: the root size grows with the window (15px on a phone, about 16px on a laptop,
+   up to 20px on a wide monitor), so text, spacing and every rem-based size grow with it. */
 html {
+  font-size: clamp(15px, 0.4vw + 11px, 20px);
   font-family: var(--font-sans);
   background-color: var(--sl-canvas);
   color: var(--sl-ink);
@@ -108,6 +145,16 @@ h4,
   padding: 0.25rem 0;
 }
 
+/* The time left before a correct answer moves on (D88). */
+@keyframes fillBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* A journey card appearing after Continue (D64). */
 @keyframes fadeIn {
   from {
@@ -127,5 +174,29 @@ h4,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Typing feedback (D82): a quick accent ring on the answer box per key. */
+@keyframes sl-keypulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sl-accent) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--sl-accent) 0%, transparent);
+  }
+}
+.sl-keypulse {
+  animation: sl-keypulse 0.3s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-keypulse {
+    animation: none;
   }
 }

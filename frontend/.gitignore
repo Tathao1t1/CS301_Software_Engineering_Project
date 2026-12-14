@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated pronunciation clips (frontend/scripts/word_audio.py, D84)
+public/audio/

@@ -34,3 +34,10 @@ export function formatAddedOn(timestamp: string): string {
     new Date(timestamp),
   )
 }
+
+/** A due date to follow a phrase such as "Next review": "today", "tomorrow", "in 6 days", "on Dec 3". */
+export function formatWhen(date: string, today: string = todayVN()): string {
+  const label = formatDue(date, today)
+  if (label === 'Today' || label === 'Tomorrow') return label.toLowerCase()
+  return label.startsWith('in ') ? label : `on ${label}`
+}

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Flag, Lightbulb, MapPin, Play, Sparkles } from 'lucide-react'
+import { MermaidDiagram } from './MermaidDiagram'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
+import type { NextStep } from '../lib/courses'
 import { MathText } from '../components/MathText'
 import { btnPrimary, btnSecondary, card } from '../components/ui'
 
@@ -9,9 +11,9 @@ type Journey = components['schemas']['Journey']
 type StudyItem = components['schemas']['StudyItem']
 
 // Card fields depend on the kind (see backend app/modules/generator/journey.py).
-type Cite = { document_title: string | null; page: number; quote: string } | null
-type Card = {
-  kind: 'concept' | 'formula' | 'example' | 'think' | 'compare' | 'analogy'
+export type Cite = { document_title: string | null; page: number; quote: string } | null
+export type Card = {
+  kind: 'concept' | 'formula' | 'example' | 'think' | 'compare' | 'analogy' | 'steps' | 'table' | 'diagram'
   heading?: string
   text?: string
   points?: string[]
@@ -26,6 +28,10 @@ type Card = {
   left_points?: string[]
   right_title?: string
   right_points?: string[]
+  columns?: string[]
+  rows?: string[][]
+  mermaid?: string
+  caption?: string
   cite: Cite
 }
 type Takeaway = { text: string; cite: Cite }
@@ -44,22 +50,28 @@ export function JourneyView({
   started,
   canStart,
   starting,
-  dueCount,
+  nextStep,
   questions,
   onStart,
-  onReview,
+  onFocusChange,
 }: {
   topicId: string
   started: boolean
   canStart: boolean
   starting: boolean
-  dueCount: number
+  nextStep: NextStep | null
   questions: StudyItem[]
   onStart: () => void
-  onReview: () => void
+  /** True while a stop or the finish is open: the Study page then hides its header and tabs. */
+  onFocusChange?: (focused: boolean) => void
 }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
-  const [view, setView] = useState<View>({ kind: 'map' })
+  const [view, setViewState] = useState<View>({ kind: 'map' })
+
+  function setView(next: View) {
+    setViewState(next)
+    onFocusChange?.(next.kind !== 'map')
+  }
   const [completed, setCompleted] = useState<number[]>([])
   const [current, setCurrent] = useState(0)
 
@@ -151,9 +163,8 @@ export function JourneyView({
         started={started}
         canStart={canStart}
         starting={starting}
-        dueCount={dueCount}
+        nextStep={nextStep}
         onStart={onStart}
-        onReview={onReview}
         onBack={() => setView({ kind: 'map' })}
       />
     )
@@ -272,7 +283,7 @@ function StopView({
   }, [shown])
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-6 max-w-4xl sm:text-lg">
       <button
         type="button"
         onClick={onBack}
@@ -282,13 +293,18 @@ function StopView({
         <span>Journey map</span>
       </button>
       <div>
-        <p className="text-xs font-medium text-[var(--sl-accent-ink)] inline-flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5" />
+        <p className="text-sm font-medium text-[var(--sl-accent-ink)] inline-flex items-center gap-1.5">
+          <MapPin className="w-4 h-4" />
           Stop {index + 1} of {stopCount} · {stop.title}
         </p>
-        <h2 className="mt-1.5 font-display text-xl sm:text-2xl font-semibold tracking-tight text-[var(--sl-ink)]">
+        <h2 className="mt-2 font-display text-2xl sm:text-4xl font-semibold tracking-tight text-[var(--sl-ink)]">
           {stop.question}
         </h2>
+        {stop.hook && (
+          <p className="mt-3 text-lg sm:text-xl text-[var(--sl-ink-secondary)] leading-relaxed">
+            <MathText text={stop.hook} />
+          </p>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -330,7 +346,13 @@ const KIND_LABEL: Record<Card['kind'], string> = {
   think: 'Pause and think',
   compare: 'Side by side',
   analogy: 'Analogy',
+  steps: 'Step by step',
+  table: 'At a glance',
+  diagram: 'Picture it',
 }
+
+// Kinds that may go beyond the slides (D64, D66): labelled when they cite no page.
+const EXTRA_KINDS: Card['kind'][] = ['analogy', 'example', 'table', 'diagram']
 
 function CiteLine({ cite, extra }: { cite: Cite; extra: boolean }) {
   if (cite?.document_title) {
@@ -356,9 +378,9 @@ function Bullets({ points }: { points?: string[] }) {
   )
 }
 
-function JourneyCard({ card: c }: { card: Card }) {
+export function JourneyCard({ card: c }: { card: Card }) {
   const [revealed, setRevealed] = useState(false)
-  const extra = c.kind === 'analogy' || c.kind === 'example'
+  const extra = EXTRA_KINDS.includes(c.kind)
   const tone =
     c.kind === 'think'
       ? 'border-[var(--sl-timeout-border)] bg-[var(--sl-timeout-bg)]'
@@ -367,12 +389,12 @@ function JourneyCard({ card: c }: { card: Card }) {
         : ''
 
   return (
-    <section className={`${card} ${tone} p-5 space-y-3`}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sl-ink-muted)] inline-flex items-center gap-1.5">
+    <section className={`${card} ${tone} p-5 sm:p-8 space-y-4`}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sl-ink-muted)] inline-flex items-center gap-1.5">
         {c.kind === 'think' ? <Lightbulb className="w-3.5 h-3.5" /> : c.kind === 'analogy' ? <Sparkles className="w-3.5 h-3.5" /> : null}
         {KIND_LABEL[c.kind]}
       </p>
-      {c.heading && <h3 className="font-display text-base font-semibold text-[var(--sl-ink)]">{c.heading}</h3>}
+      {c.heading && <h3 className="font-display text-lg sm:text-2xl font-semibold text-[var(--sl-ink)]">{c.heading}</h3>}
 
       {c.kind === 'concept' && (
         <>
@@ -457,6 +479,60 @@ function JourneyCard({ card: c }: { card: Card }) {
         </>
       )}
 
+      {c.kind === 'steps' && !!c.steps?.length && (
+        <ol className="space-y-2">
+          {c.steps.map((step, i) => (
+            <li key={i} className="flex gap-3 text-sm text-[var(--sl-ink)]">
+              <span className="shrink-0 w-6 h-6 rounded-full bg-[var(--sl-accent-soft)] text-[var(--sl-accent-ink)] text-xs font-semibold flex items-center justify-center tabular-nums">
+                {i + 1}
+              </span>
+              <span className="pt-0.5 leading-relaxed">
+                <MathText text={step} />
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {c.kind === 'table' && !!c.columns?.length && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr>
+                {c.columns.map((column, i) => (
+                  <th
+                    key={i}
+                    scope="col"
+                    className="text-left font-medium text-[var(--sl-ink-secondary)] border-b border-[var(--sl-border)] px-2 py-1.5"
+                  >
+                    <MathText text={column} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(c.rows ?? []).map((row, r) => (
+                <tr key={r} className="border-b border-[var(--sl-border)] last:border-0">
+                  {row.map((cell, i) => (
+                    <td key={i} className={`px-2 py-1.5 tabular-nums ${i === 0 ? 'font-medium text-[var(--sl-ink)]' : 'text-[var(--sl-ink-secondary)]'}`}>
+                      <MathText text={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {c.kind === 'diagram' && c.mermaid && <MermaidDiagram source={c.mermaid} label={c.caption || c.heading || 'Diagram'} />}
+
+      {(c.kind === 'table' || c.kind === 'diagram') && c.caption && (
+        <p className="text-sm text-[var(--sl-ink-secondary)]">
+          <MathText text={c.caption} />
+        </p>
+      )}
+
       {c.kind === 'compare' && (
         <div className="grid sm:grid-cols-2 gap-3">
           {[
@@ -490,9 +566,8 @@ function FinishView({
   started,
   canStart,
   starting,
-  dueCount,
+  nextStep,
   onStart,
-  onReview,
   onBack,
 }: {
   takeaways: Takeaway[]
@@ -501,16 +576,15 @@ function FinishView({
   started: boolean
   canStart: boolean
   starting: boolean
-  dueCount: number
+  nextStep: NextStep | null
   onStart: () => void
-  onReview: () => void
   onBack: () => void
 }) {
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
   const selfTest = spread(questions, SELF_TEST_SIZE)
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-4xl sm:text-lg">
       <button
         type="button"
         onClick={onBack}
@@ -519,7 +593,7 @@ function FinishView({
         <ArrowLeft className="w-4 h-4" />
         <span>Journey map</span>
       </button>
-      <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[var(--sl-ink)] inline-flex items-center gap-2">
+      <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-[var(--sl-ink)] inline-flex items-center gap-2">
         <Flag className="w-5 h-5" /> Finish line
       </h2>
 
@@ -595,14 +669,14 @@ function FinishView({
             className={`${btnPrimary} inline-flex items-center gap-1.5`}
           >
             <Play className="w-3.5 h-3.5" />
-            <span>{starting ? 'Starting…' : 'Start topic: add its questions to review'}</span>
+            <span>{starting ? 'Starting…' : 'Start topic and learn its questions'}</span>
           </button>
-        ) : dueCount > 0 ? (
-          <button type="button" onClick={onReview} className={btnPrimary}>
-            Review now ({dueCount})
+        ) : nextStep ? (
+          <button type="button" onClick={nextStep.run} className={btnPrimary}>
+            {nextStep.label}
           </button>
         ) : (
-          <p className="text-sm text-[var(--sl-ink-secondary)]">Nothing due in this topic today.</p>
+          <p className="text-sm text-[var(--sl-ink-secondary)]">Nothing to learn or review in this topic today.</p>
         )}
       </div>
     </div>

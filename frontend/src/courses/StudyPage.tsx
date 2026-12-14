@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Play, Quote } from 'lucide-react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
+import { AnswerNote } from '../components/AnswerNote'
+import { ListenButtons } from '../components/ListenButtons'
+import { WordAnswer } from '../components/WordAnswer'
 import { MathText } from '../components/MathText'
 import { btnPrimary, btnSecondary, card } from '../components/ui'
-import type { CourseTopic } from '../lib/courses'
+import type { CourseTopic, NextStep } from '../lib/courses'
 import { JourneyView } from './JourneyView'
 
 type TopicStudy = components['schemas']['TopicStudy']
@@ -15,26 +18,30 @@ type Tab = 'journey' | 'questions'
 type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'ok'; study: TopicStudy }
 
 /** Study a topic before review: its learning journey (D64) and, one tab away, every question
- *  with its answer as a list or flashcards (D63). Read-only for the schedule: studying adds
- *  nothing to the set; only journey progress is saved. */
+ *  with its answer as a list or flashcards (D63). A part of a word list (D68) has no journey and
+ *  shows its words. Read-only for the schedule: studying adds nothing to the set; only journey
+ *  progress is saved. */
 export function StudyPage({
   topic,
-  dueCount,
+  wordList,
+  nextStep,
   starting,
   onBack,
   onStart,
-  onReview,
 }: {
   topic: CourseTopic
-  dueCount: number
+  wordList: boolean
+  /** Learn the new cards or review the due ones, once the topic is started (D69). */
+  nextStep: NextStep | null
   starting: boolean
   onBack: () => void
   onStart: () => void
-  onReview: () => void
 }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [mode, setMode] = useState<Mode>('list')
-  const [tab, setTab] = useState<Tab>(topic.has_journey ? 'journey' : 'questions')
+  const [tab, setTab] = useState<Tab>(topic.has_journey && !wordList ? 'journey' : 'questions')
+  // A journey stop is open: the lesson takes the page, without the topic header and tabs.
+  const [focused, setFocused] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -51,73 +58,79 @@ export function StudyPage({
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Courses</span>
-      </button>
-
-      <section className={`${card} p-6 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4`}>
-        <div className="min-w-0">
-          <p className="text-xs font-mono text-[var(--sl-ink-muted)]">
-            {load.kind === 'ok' ? `${load.study.course_code} · ${load.study.course_name}` : 'Study'}
-          </p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--sl-ink)]">
-            {topic.name}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--sl-ink-secondary)]">
-            {topic.has_journey
-              ? 'Walk through the lecture once more, then recall it in review.'
-              : 'Read the questions and answers before you recall them in review.'}
-          </p>
-        </div>
-        <div className="shrink-0">
-          {!topic.started ? (
-            <button
-              type="button"
-              disabled={topic.slide_item_count === 0 || starting}
-              onClick={onStart}
-              className={`${btnPrimary} inline-flex items-center gap-1.5`}
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>{starting ? 'Starting…' : 'Start topic'}</span>
-            </button>
-          ) : (
-            dueCount > 0 && (
-              <button type="button" onClick={onReview} className={btnPrimary}>
-                Review ({dueCount})
-              </button>
-            )
-          )}
-        </div>
-      </section>
-
-      <div role="tablist" aria-label="Study" className="flex gap-1 border-b border-[var(--sl-border)]">
-        {(
-          [
-            ['journey', 'Journey'],
-            ['questions', `All questions${load.kind === 'ok' ? ` (${items.length})` : ''}`],
-          ] as const
-        ).map(([value, label]) => (
+      {!focused && (
+        <>
           <button
-            key={value}
             type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => setTab(value)}
-            className={`min-h-[44px] px-4 -mb-px border-b-2 text-sm font-medium transition-colors ${
-              tab === value
-                ? 'border-[var(--sl-accent)] text-[var(--sl-ink)]'
-                : 'border-transparent text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]'
-            }`}
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
           >
-            {label}
+            <ArrowLeft className="w-4 h-4" />
+            <span>Courses</span>
           </button>
-        ))}
-      </div>
+
+          <section className={`${card} p-6 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4`}>
+            <div className="min-w-0">
+              <p className="text-xs font-mono text-[var(--sl-ink-muted)]">
+                {load.kind === 'ok' ? `${load.study.course_code} · ${load.study.course_name}` : 'Study'}
+              </p>
+              <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--sl-ink)]">
+                {topic.name}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--sl-ink-secondary)]">
+                {wordList
+                  ? 'Read the words and their meanings, then start the part to learn them.'
+                  : topic.has_journey
+                    ? 'Walk through the lecture once more, then recall it in review.'
+                    : 'Read the questions and answers before you recall them in review.'}
+              </p>
+            </div>
+            <div className="shrink-0">
+              {!topic.started ? (
+                <button
+                  type="button"
+                  disabled={topic.slide_item_count === 0 || starting}
+                  onClick={onStart}
+                  className={`${btnPrimary} inline-flex items-center gap-1.5`}
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{starting ? 'Starting…' : wordList ? 'Start part' : 'Start topic'}</span>
+                </button>
+              ) : (
+                nextStep && (
+                  <button type="button" onClick={nextStep.run} className={btnPrimary}>
+                    {nextStep.label}
+                  </button>
+                )
+              )}
+            </div>
+          </section>
+
+          <div role="tablist" aria-label="Study" className="flex gap-1 border-b border-[var(--sl-border)]">
+            {(
+              [
+                ...(wordList ? [] : ([['journey', 'Journey']] as const)),
+                ['questions', `${wordList ? 'All words' : 'All questions'}${load.kind === 'ok' ? ` (${items.length})` : ''}`],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                onClick={() => setTab(value)}
+                className={`min-h-[44px] px-4 -mb-px border-b-2 text-sm font-medium transition-colors ${
+                  tab === value
+                    ? 'border-[var(--sl-accent)] text-[var(--sl-ink)]'
+                    : 'border-transparent text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {tab === 'journey' &&
         (topic.has_journey ? (
@@ -126,10 +139,10 @@ export function StudyPage({
             started={topic.started}
             canStart={topic.slide_item_count > 0}
             starting={starting}
-            dueCount={dueCount}
+            nextStep={nextStep}
             questions={items}
             onStart={onStart}
-            onReview={onReview}
+            onFocusChange={setFocused}
           />
         ) : (
           <p className={`${card} p-6 text-sm text-[var(--sl-ink-secondary)]`}>
@@ -236,9 +249,14 @@ function StudyList({ items }: { items: StudyItem[] }) {
               <p className="font-medium text-[var(--sl-ink)] leading-relaxed">
                 <MathText text={item.question} />
               </p>
-              {shown ? (
+              {shown && item.meaning ? (
+                <div className="border-t border-[var(--sl-border)] pt-3">
+                  <WordAnswer word={item.answer} note={item.answer_note} meaning={item.meaning} example={item.example} size="compact" />
+                </div>
+              ) : shown ? (
                 <p className="text-sm text-[var(--sl-ink-secondary)] leading-relaxed border-t border-[var(--sl-border)] pt-3">
                   <MathText text={item.answer} />
+                  <AnswerNote note={item.answer_note} className="mt-1" />
                 </p>
               ) : (
                 <button
@@ -302,14 +320,25 @@ function Flashcards({ items }: { items: StudyItem[] }) {
         <span className="text-xs font-medium uppercase tracking-wide text-[var(--sl-ink-muted)]">
           {flipped ? 'Answer' : 'Question'}
         </span>
-        <span className={flipped ? 'text-base text-[var(--sl-ink)] leading-relaxed' : 'text-lg font-medium text-[var(--sl-ink)] leading-relaxed'}>
-          <MathText text={flipped ? item.answer : item.question} />
-        </span>
+        {flipped && item.meaning ? (
+          <WordAnswer word={item.answer} note={item.answer_note} meaning={item.meaning} example={item.example} listen={false} autoPlay />
+        ) : (
+          <>
+            <span className={flipped ? 'text-base text-[var(--sl-ink)] leading-relaxed' : 'text-lg font-medium text-[var(--sl-ink)] leading-relaxed'}>
+              <MathText text={flipped ? item.answer : item.question} />
+            </span>
+            {flipped && <AnswerNote note={item.answer_note} />}
+          </>
+        )}
         <span className="text-xs text-[var(--sl-ink-muted)]">
           {flipped ? 'Tap to see the question again' : 'Tap or press Space to see the answer'}
         </span>
       </button>
       {flipped && item.source_quote && <SlideQuote quote={item.source_quote} />}
+      {/* The card is one button, so its listen buttons sit here instead (D84). */}
+      {flipped && item.meaning && (
+        <ListenButtons word={item.answer} note={item.answer_note} example={item.example} />
+      )}
       <div className="flex gap-3">
         <button
           type="button"

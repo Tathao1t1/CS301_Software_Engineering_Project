@@ -2,15 +2,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Clock, HelpCircle, RotateCw, Sparkles } from 'lucide-react'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
+import { AnswerNote } from '../components/AnswerNote'
+import { ListenButtons } from '../components/ListenButtons'
+import { WordAnswer } from '../components/WordAnswer'
 import { MathText } from '../components/MathText'
 import { btnPrimary, btnSecondary, card } from '../components/ui'
 import { placeLabel, placesByTopic } from '../lib/courses'
 import type { Course, Place } from '../lib/courses'
+import { celebrate } from '../lib/confetti'
 import { formatDue } from '../lib/dates'
+import { playComplete, playCorrect } from '../lib/sound'
+import { speakAuto } from '../lib/speech'
+import { keyFeedback } from '../lib/typing'
 
 type DueItem = components['schemas']['DueItem']
 type Item = components['schemas']['Item']
-type Attempt = components['schemas']['Attempt']
+type GradedAttempt = components['schemas']['GradedAttempt']
 type Result = components['schemas']['OutcomeSubmission']['result']
 type Rating = Exclude<Result, 'not_quite'>
 
@@ -23,8 +30,10 @@ type Phase =
   | 'not-quite'
   | 'no-reply'
   | 'rate-override'
-  | 'schedule-updated'
   | 'summary'
+
+// One recorded outcome; the schedules are shown together at the end of the session (D69).
+type Done = { item: DueItem; result: Result; dueOn: string }
 
 // Study first (D58): 'none' = not looked; 'showing' = answer on screen; 'hidden' = recalling after a look.
 type Peek = 'none' | 'showing' | 'hidden'
@@ -55,13 +64,20 @@ function groupDue(due: DueItem[], places: Map<string, Place>): Group[] {
   return [...groups.values()]
 }
 
+/** Review (D69): the cards that are due. New cards are learned in `learn/LearnPage` instead (D70).
+ *  Each outcome is recorded as it happens and the schedules are shown together in the summary.
+ *  Started from Home's today's session (D78), it skips the due list and runs the oldest
+ *  `sessionLimit` reviews; its summary then offers the next stop of new cards. */
 export function ReviewPage({
-  due,
+  due: allDue,
   items,
   courses,
   onChanged,
   onExitHome,
   onSessionActiveChange,
+  sessionLimit,
+  onLearnNew,
+  onProgress,
 }: {
   due: DueItem[]
   items: Item[]
@@ -69,32 +85,47 @@ export function ReviewPage({
   onChanged: () => void
   onExitHome: () => void
   onSessionActiveChange: (active: boolean) => void
+  sessionLimit?: number
+  onLearnNew?: () => void
+  onProgress: (done: { cards: number }) => void
 }) {
-  const [phase, setPhase] = useState<Phase>('due-list')
   // The session's items, fixed when it starts; `due` refreshes underneath (D49: no repeats).
-  const [queue, setQueue] = useState<DueItem[]>([])
+  const [queue, setQueue] = useState<DueItem[]>(() =>
+    sessionLimit ? allDue.filter((d) => !d.is_new).slice(0, sessionLimit) : [],
+  )
+  const [phase, setPhase] = useState<Phase>(() => (queue.length > 0 ? 'question' : 'due-list'))
   const [index, setIndex] = useState(0)
   const [answer, setAnswer] = useState('')
   const [peek, setPeek] = useState<Peek>('none')
-  const [attempt, setAttempt] = useState<Attempt | null>(null)
-  const [scheduleLabel, setScheduleLabel] = useState('')
-  const [reviewed, setReviewed] = useState(0)
-  const [recalled, setRecalled] = useState(0)
-  const [earliestNext, setEarliestNext] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState<GradedAttempt | null>(null)
+  const [done, setDone] = useState<Done[]>([])
   const [gradingSeconds, setGradingSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
 
+  // New cards are learned, not reviewed: they never count as due (D69).
+  const due = useMemo(() => allDue.filter((d) => !d.is_new), [allDue])
+  const newCount = allDue.length - due.length
   const places = useMemo(() => placesByTopic(courses), [courses])
   const groups = useMemo(() => groupDue(due, places), [due, places])
   // The learner's own set already carries the answers (My questions shows them), so the
   // study-first card reads them from there.
-  const answers = useMemo(() => new Map(items.map((i) => [i.id, i.answer])), [items])
+  const answers = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const item = queue[index]
-  // Looked first at a reviewed item (D58) or answered "I don't know" (D59): Not quite, no override.
+  // Looked first at a reviewed item (D58, D67; the verdict is still shown) or answered
+  // "I don't know" (D59): only Not quite can be recorded, no override.
   const fixedNotQuite = attempt?.verdict_source === 'peeked' || attempt?.verdict_source === 'skipped'
   const active = phase !== 'due-list' && phase !== 'summary'
+
+  // Every card of the session reviewed is a lesson done (D82): confetti and a short chime, once.
+  const celebrated = useRef(false)
+  useEffect(() => {
+    if (phase !== 'summary' || celebrated.current || done.length === 0 || done.length < queue.length) return
+    celebrated.current = true
+    celebrate()
+    playComplete()
+  }, [phase, done.length, queue.length])
 
   useEffect(() => {
     onSessionActiveChange(active)
@@ -111,12 +142,6 @@ export function ReviewPage({
     return () => clearInterval(timer)
   }, [phase])
 
-  useEffect(() => {
-    if (phase !== 'schedule-updated') return
-    const timer = setTimeout(advance, 1150)
-    return () => clearTimeout(timer)
-  })
-
   // Shortcuts: 1 / 2 / 3 rate; Enter continues; R = I was right; W = I was wrong.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -124,6 +149,9 @@ export function ReviewPage({
       const key = event.key.toLowerCase()
       if (phase === 'question' && peek === 'showing') {
         if (key === 'enter') setPeek('hidden')
+        else return
+      } else if (phase === 'correct' && fixedNotQuite) {
+        if (key === 'enter') record('not_quite')
         else return
       } else if (phase === 'correct' || phase === 'rate-override') {
         const rating = RATINGS.find((r) => r.key === key)
@@ -134,8 +162,6 @@ export function ReviewPage({
       } else if (phase === 'no-reply') {
         if (key === 'r') setPhase('rate-override')
         else if (key === 'w') record('not_quite')
-      } else if (phase === 'schedule-updated' && key === 'enter') {
-        advance()
       } else {
         return
       }
@@ -148,9 +174,8 @@ export function ReviewPage({
   function start(items: DueItem[]) {
     setQueue(items)
     setIndex(0)
-    setReviewed(0)
-    setRecalled(0)
-    setEarliestNext(null)
+    setDone([])
+    celebrated.current = false
     resetCard()
     setPhase('question')
   }
@@ -165,7 +190,7 @@ export function ReviewPage({
   function leave() {
     // Answered items keep their schedule; an unrated verdict leaves the item due (D32).
     onChanged()
-    setPhase('due-list')
+    setPhase(done.length > 0 ? 'summary' : 'due-list')
   }
 
   // A blank answer means "I don't know": Not quite straight away (D59).
@@ -184,11 +209,19 @@ export function ReviewPage({
     }
     setError(null)
     setAttempt(data)
-    setPhase(data.verdict === 'correct' ? 'correct' : data.verdict === 'not_quite' ? 'not-quite' : 'no-reply')
+    if (data.verdict === 'correct') playCorrect()
+    // A peeked attempt the grader could not check is Not quite anyway: no self-marking (D67).
+    setPhase(
+      data.verdict === 'correct'
+        ? 'correct'
+        : data.verdict === 'not_quite' || data.verdict_source === 'peeked'
+          ? 'not-quite'
+          : 'no-reply',
+    )
   }
 
   async function record(result: Result) {
-    if (!attempt || busy) return
+    if (!attempt || !item || busy) return
     setBusy(true)
     const { data } = await api
       .POST('/api/reviews/{review_id}/outcome', {
@@ -203,12 +236,11 @@ export function ReviewPage({
       return
     }
     setError(null)
-    setReviewed((n) => n + 1)
-    if (result !== 'not_quite') setRecalled((n) => n + 1)
-    setEarliestNext((current) => (current === null || data.due_on < current ? data.due_on : current))
-    setScheduleLabel(`Next review ${formatDue(data.due_on)}`)
-    setPhase('schedule-updated')
+    // Saved now; shown with the others in the summary rather than after every card (D69).
+    setDone((current) => [...current, { item, result, dueOn: data.due_on }])
+    onProgress({ cards: 1 })
     onChanged()
+    advance()
   }
 
   function advance() {
@@ -228,7 +260,9 @@ export function ReviewPage({
           <div className="w-12 h-12 rounded-2xl bg-[var(--sl-correct-bg)] text-[var(--sl-correct-ink)] flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">Nothing due today</h1>
+          <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">
+            Nothing due today
+          </h1>
           <p className="text-sm sm:text-base text-[var(--sl-ink-secondary)] leading-relaxed">
             Everything you have studied is scheduled for a later day. Taking a break helps memory consolidate.
           </p>
@@ -247,9 +281,12 @@ export function ReviewPage({
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-sm text-[var(--sl-ink-muted)]">Today’s queue · Vietnam time</p>
+            <p className="text-sm text-[var(--sl-ink-muted)]">
+              Today’s queue · Vietnam time
+            </p>
             <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--sl-ink)]">
-              <span className="tabular-nums">{due.length}</span> {due.length === 1 ? 'question due' : 'questions due'}
+              <span className="tabular-nums">{due.length}</span>{' '}
+              {due.length === 1 ? 'question due' : 'questions due'}
             </h1>
           </div>
           <button type="button" onClick={() => start(due)} className={`${btnPrimary} min-h-[48px] shrink-0`}>
@@ -287,32 +324,47 @@ export function ReviewPage({
   }
 
   if (phase === 'summary') {
+    const recalled = done.filter((d) => d.result !== 'not_quite').length
+    const finished = done.length === queue.length
     return (
       <div className="max-w-lg mx-auto py-6">
         <div className={`${card} p-6 sm:p-8 space-y-6`}>
           <div className="space-y-2">
             <p className="text-sm font-medium text-[var(--sl-correct-ink)] flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Session complete</span>
+              <span>{finished ? 'Session complete' : 'Session saved'}</span>
             </p>
             <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">Good work today.</h1>
             <p className="text-sm text-[var(--sl-ink-secondary)]">
-              Every answer is scheduled for when you are next likely to forget it.
+              Every card is scheduled for when you are next likely to forget it.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-[var(--sl-border)]">
-            <Stat label="Reviewed" value={String(reviewed)} />
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--sl-border)]">
+            <Stat label="Reviewed" value={String(done.length)} />
             <Stat label="Recalled" value={String(recalled)} />
-            <Stat label="Next review" value={earliestNext ? formatDue(earliestNext) : '—'} small />
           </div>
+          <ScheduleSummary done={done} answers={answers} />
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
+            {onLearnNew && newCount > 0 && (
+              <button type="button" autoFocus onClick={onLearnNew} className={`${btnPrimary} flex-1 min-h-[48px]`}>
+                Next: learn a new stop
+              </button>
+            )}
             {due.length > 0 ? (
-              <button type="button" onClick={() => setPhase('due-list')} className={`${btnPrimary} flex-1 min-h-[48px]`}>
+              <button
+                type="button"
+                onClick={() => setPhase('due-list')}
+                className={`${onLearnNew && newCount > 0 ? btnSecondary : btnPrimary} flex-1 min-h-[48px]`}
+              >
                 See remaining due ({due.length})
               </button>
             ) : (
-              <button type="button" onClick={onExitHome} className={`${btnPrimary} flex-1 min-h-[48px]`}>
-                Back to Home
+              <button
+                type="button"
+                onClick={onExitHome}
+                className={`${onLearnNew && newCount > 0 ? btnSecondary : btnPrimary} flex-1 min-h-[48px]`}
+              >
+                {onLearnNew && newCount > 0 ? 'Done for today' : 'Back to Home'}
               </button>
             )}
           </div>
@@ -322,12 +374,13 @@ export function ReviewPage({
   }
 
   if (!item) return null
-  const cardLabel = `${placeLabel(item.topic_id ? places.get(item.topic_id) : undefined)}${item.is_new ? ' · New' : ''}`
+  const cardLabel = placeLabel(item.topic_id ? places.get(item.topic_id) : undefined)
   const progress = Math.round(((index + 1) / Math.max(1, queue.length)) * 100)
-  const showVerdict = attempt !== null && phase !== 'schedule-updated'
+  const showVerdict = attempt !== null
+  const shownAnswer = answers.get(item.item_id)
 
   return (
-    <div className="max-w-2xl mx-auto flex flex-col min-h-[calc(100dvh-8.5rem)] justify-between gap-4">
+    <div className="max-w-2xl mx-auto flex flex-col min-h-[calc(100dvh-8.5rem)] [[data-break-offer]~&]:min-h-[calc(100dvh-18.5rem)] sm:[[data-break-offer]~&]:min-h-[calc(100dvh-14.5rem)] justify-between gap-4">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -358,7 +411,10 @@ export function ReviewPage({
           <FlipCard
             label={cardLabel}
             question={item.question}
-            answer={answers.get(item.item_id) ?? 'The answer could not be loaded.'}
+            answer={shownAnswer?.answer ?? 'The answer could not be loaded.'}
+            answerNote={shownAnswer?.answer_note}
+            example={shownAnswer?.example}
+            meaning={shownAnswer?.meaning}
             flipped={peek === 'showing'}
             countsAsNotQuite={!item.is_new}
             onFlip={() => setPeek((current) => (current === 'showing' ? 'hidden' : 'showing'))}
@@ -387,7 +443,22 @@ export function ReviewPage({
               <Verdict phase={phase} attempt={attempt} />
               <div className="space-y-1.5 text-sm">
                 <p className="text-xs font-medium text-[var(--sl-ink-muted)]">Target answer</p>
-                <p className="text-[var(--sl-ink)] leading-relaxed whitespace-pre-wrap">{attempt.target_answer}</p>
+                {attempt.meaning ? (
+                  <WordAnswer
+                    word={attempt.target_answer}
+                    note={attempt.answer_note}
+                    meaning={attempt.meaning}
+                    example={attempt.example}
+                    size="compact"
+                    className="pb-1"
+                    autoPlay
+                  />
+                ) : (
+                  <>
+                    <p className="text-[var(--sl-ink)] leading-relaxed whitespace-pre-wrap">{attempt.target_answer}</p>
+                    <AnswerNote note={attempt.answer_note} />
+                  </>
+                )}
                 <p className="text-xs text-[var(--sl-ink-muted)] pt-1">
                   {attempt.verdict_source === 'skipped' ? (
                     'You chose “I don’t know”.'
@@ -398,24 +469,6 @@ export function ReviewPage({
                   )}
                 </p>
               </div>
-            </div>
-          )}
-
-          {phase === 'schedule-updated' && (
-            <div className="pt-4 border-t border-[var(--sl-border)]">
-              <button
-                type="button"
-                onClick={advance}
-                className="w-full text-left rounded-xl bg-[var(--sl-accent-soft)] p-4 flex items-center justify-between gap-3"
-              >
-                <div role="status">
-                  <p className="text-sm font-semibold text-[var(--sl-accent-ink)]">{scheduleLabel}</p>
-                  <p className="text-xs text-[var(--sl-ink-secondary)] mt-0.5">
-                    {index + 1 >= queue.length ? 'Finishing the session…' : 'Moving to the next question…'}
-                  </p>
-                </div>
-                <span className="text-xs font-medium text-[var(--sl-accent-ink)] whitespace-nowrap">Next →</span>
-              </button>
             </div>
           )}
         </div>
@@ -430,6 +483,9 @@ export function ReviewPage({
 
           {phase === 'question' && peek === 'showing' && (
             <div className="space-y-2.5">
+              {shownAnswer?.meaning && (
+                <ListenButtons word={shownAnswer.answer} note={shownAnswer.answer_note} example={shownAnswer.example} />
+              )}
               {!item.is_new && (
                 <p className="text-xs text-[var(--sl-ink-muted)]">
                   You looked at the answer, so this one counts as Not quite and comes back tomorrow.
@@ -468,6 +524,7 @@ export function ReviewPage({
                 value={answer}
                 onChange={(event) => setAnswer(event.target.value)}
                 onKeyDown={(event) => {
+                  keyFeedback(event)
                   if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault()
                     submit()
@@ -491,7 +548,7 @@ export function ReviewPage({
             </form>
           )}
 
-          {(phase === 'correct' || phase === 'rate-override') && (
+          {((phase === 'correct' && !fixedNotQuite) || phase === 'rate-override') && (
             <div className="space-y-2">
               <p className="text-xs font-medium text-[var(--sl-ink-muted)]">How hard was recall?</p>
               <div className="grid grid-cols-3 gap-2.5">
@@ -511,7 +568,7 @@ export function ReviewPage({
             </div>
           )}
 
-          {phase === 'not-quite' && fixedNotQuite && (
+          {(phase === 'not-quite' || phase === 'correct') && fixedNotQuite && (
             <button type="button" disabled={busy} onClick={() => record('not_quite')} className={`${btnPrimary} w-full min-h-[48px]`}>
               Continue
             </button>
@@ -550,6 +607,9 @@ function FlipCard({
   label,
   question,
   answer,
+  answerNote,
+  example,
+  meaning,
   flipped,
   countsAsNotQuite,
   onFlip,
@@ -557,10 +617,17 @@ function FlipCard({
   label: string
   question: string
   answer: string
+  answerNote?: string | null
+  example?: components['schemas']['Example'] | null
+  meaning?: components['schemas']['Meaning'] | null
   flipped: boolean
   countsAsNotQuite: boolean
   onFlip: () => void
 }) {
+  // A word card says its word when flipped to the answer (D84).
+  useEffect(() => {
+    if (flipped && meaning) speakAuto(answer, answerNote)
+  }, [flipped, meaning, answer, answerNote])
   const face = 'rounded-2xl border [grid-area:1/1] p-5 sm:p-7 flex flex-col gap-4 min-h-[13rem] [backface-visibility:hidden]'
   const hint = 'mt-auto pt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--sl-accent-ink)]'
   return (
@@ -591,8 +658,18 @@ function FlipCard({
           className={`${face} [transform:rotateY(180deg)] border-[var(--sl-accent)] bg-[var(--sl-accent-soft)]`}
           aria-hidden={!flipped}
         >
-          <p className="text-xs font-medium text-[var(--sl-accent-ink)]">Answer</p>
-          <p className="text-base sm:text-lg font-medium text-[var(--sl-ink)] leading-relaxed whitespace-pre-wrap">{answer}</p>
+          <div className="text-sm text-[var(--sl-ink-secondary)] leading-relaxed">
+            <MathText text={question} />
+          </div>
+          <p className="text-xs font-medium text-[var(--sl-accent-ink)] pt-2 border-t border-[var(--sl-accent)]/30">Answer</p>
+          {meaning ? (
+            <WordAnswer word={answer} note={answerNote} meaning={meaning} example={example} size="compact" listen={false} />
+          ) : (
+            <>
+              <p className="text-base sm:text-lg font-medium text-[var(--sl-ink)] leading-relaxed whitespace-pre-wrap">{answer}</p>
+              <AnswerNote note={answerNote} />
+            </>
+          )}
           <span className={hint}>
             <RotateCw className="w-3.5 h-3.5" />
             <span>Tap to flip back</span>
@@ -603,7 +680,10 @@ function FlipCard({
   )
 }
 
-function Verdict({ phase, attempt }: { phase: Phase; attempt: Attempt }) {
+// Peeking at an item reviewed before: the verdict is shown, but it is scheduled as Not quite (D58, D67).
+const PEEKED_NOTE = 'You looked at the answer first, so this still counts as Not quite and comes back tomorrow.'
+
+function Verdict({ phase, attempt }: { phase: Phase; attempt: GradedAttempt }) {
   if (phase === 'correct' || phase === 'rate-override') {
     const reason =
       phase === 'rate-override'
@@ -616,6 +696,7 @@ function Verdict({ phase, attempt }: { phase: Phase; attempt: Attempt }) {
           <span>{phase === 'rate-override' ? 'Marked as right' : 'Correct'}</span>
         </div>
         {reason && <p className="text-sm text-[var(--sl-ink)] leading-relaxed">{reason}</p>}
+        {attempt.verdict_source === 'peeked' && <p className="text-sm text-[var(--sl-ink)] leading-relaxed">{PEEKED_NOTE}</p>}
       </div>
     )
   }
@@ -626,15 +707,12 @@ function Verdict({ phase, attempt }: { phase: Phase; attempt: Attempt }) {
           <HelpCircle className="w-4 h-4 shrink-0" />
           <span>Not quite</span>
         </div>
-        {(attempt.verdict_source === 'peeked' || attempt.verdict_source === 'skipped' || attempt.reason) && (
-          <p className="text-sm text-[var(--sl-ink)] leading-relaxed">
-            {attempt.verdict_source === 'peeked'
-              ? 'You looked at the answer first, so this question comes back tomorrow.'
-              : attempt.verdict_source === 'skipped'
-                ? 'Here is the answer. Read it now; this question comes back tomorrow.'
-                : attempt.reason}
-          </p>
+        {attempt.verdict_source === 'skipped' ? (
+          <p className="text-sm text-[var(--sl-ink)] leading-relaxed">Here is the answer. Read it now; this question comes back tomorrow.</p>
+        ) : (
+          attempt.reason && <p className="text-sm text-[var(--sl-ink)] leading-relaxed">{attempt.reason}</p>
         )}
+        {attempt.verdict_source === 'peeked' && <p className="text-sm text-[var(--sl-ink)] leading-relaxed">{PEEKED_NOTE}</p>}
       </div>
     )
   }
@@ -651,15 +729,54 @@ function Verdict({ phase, attempt }: { phase: Phase; attempt: Attempt }) {
   )
 }
 
-function Stat({ label, value, small = false }: { label: string; value: string; small?: boolean }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="pt-3">
       <p className="text-xs text-[var(--sl-ink-muted)]">{label}</p>
-      <p
-        className={`mt-1 font-display font-bold tabular-nums text-[var(--sl-ink)] ${small ? 'text-lg font-semibold' : 'text-2xl'}`}
-      >
-        {value}
-      </p>
+      <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[var(--sl-ink)]">{value}</p>
+    </div>
+  )
+}
+
+/** Where each card of the session was scheduled, grouped by day (D69): shown once, at the end. */
+function ScheduleSummary({ done, answers }: { done: Done[]; answers: Map<string, Item> }) {
+  const byDay = new Map<string, Done[]>()
+  for (const d of [...done].sort((a, b) => a.dueOn.localeCompare(b.dueOn))) {
+    byDay.set(d.dueOn, [...(byDay.get(d.dueOn) ?? []), d])
+  }
+  if (byDay.size === 0) return null
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-[var(--sl-ink-muted)]">Next reviews</p>
+      <div className="rounded-xl border border-[var(--sl-border)] divide-y divide-[var(--sl-border)]">
+        {[...byDay].map(([day, cards]) => (
+          <details key={day} className="group">
+            <summary className="list-none cursor-pointer px-4 py-3 min-h-[48px] flex items-center justify-between gap-3 hover:bg-[var(--sl-surface-subtle)]">
+              <span className="text-sm font-semibold text-[var(--sl-ink)]">{formatDue(day)}</span>
+              <span className="text-sm text-[var(--sl-ink-secondary)] tabular-nums">
+                {cards.length} {cards.length === 1 ? 'card' : 'cards'}
+                <span className="ml-2 text-xs text-[var(--sl-accent-ink)] group-open:hidden">Show</span>
+                <span className="ml-2 text-xs text-[var(--sl-accent-ink)] hidden group-open:inline">Hide</span>
+              </span>
+            </summary>
+            <ul className="px-4 pb-3 space-y-2">
+              {cards.map(({ item, result }) => (
+                <li key={item.item_id} className="text-sm flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-[var(--sl-ink)] line-clamp-1">
+                      {answers.get(item.item_id)?.answer ?? ''}
+                    </span>
+                    <span className="block text-xs text-[var(--sl-ink-muted)] line-clamp-1">{item.question}</span>
+                  </span>
+                  {result === 'not_quite' && (
+                    <span className="shrink-0 text-xs font-medium text-[var(--sl-notquite-ink)]">Not quite</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
     </div>
   )
 }

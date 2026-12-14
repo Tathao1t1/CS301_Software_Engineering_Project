@@ -8,13 +8,15 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "gen:api": "npx -y openapi-typescript@7.13.0 http://localhost:8000/api/openapi.json -o src/api/schema.d.ts"
+    "gen:api": "npx -y openapi-typescript@7.13.0 http://localhost:8000/api/openapi.json -o src/api/schema.d.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.2",
     "firebase": "13.2.0",
     "katex": "^0.19.1",
     "lucide-react": "^0.546.0",
+    "mermaid": "12.2.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -28,6 +30,7 @@
     "oxlint": "^1.90.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6"
+    "vite": "^8.3.6",
+    "vitest": "^4.1.12"
   }
 }

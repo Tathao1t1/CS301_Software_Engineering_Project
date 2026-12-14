@@ -33,12 +33,112 @@ export interface paths {
         };
         /**
          * List Courses
-         * @description Courses and their topics, for choosing where a new item goes (D56).
-         *
-         *     Every seeded course for now; only the learner's own courses once join course exists.
+         * @description The courses the learner has joined, with their topics (D74): for the Courses screen and
+         *     for choosing where a new item goes (D56).
          */
         get: operations["list_courses_api_courses_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Course
+         * @description Join a university course with its university code, the student ID and the course code
+         *     (UC2, D24). Joining a course again returns it unchanged.
+         */
+        post: operations["join_course_api_courses_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library
+         * @description What anyone can study, for the sign-in page: catalogue counts only, so no sign-in needed (D81).
+         */
+        get: operations["library_api_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Courses
+         * @description Public word lists anyone can join without codes (D20, D68).
+         */
+        get: operations["public_courses_api_courses_public_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{course_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Public Course
+         * @description Join a public word list. University courses are joined with their codes instead.
+         */
+        post: operations["join_public_course_api_courses__course_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{course_id}/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Course Language
+         * @description Read a joined course's questions in English or Vietnamese (D77). Progress is kept.
+         */
+        put: operations["set_course_language_api_courses__course_id__language_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -128,6 +228,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic_id}/learn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Learn Topic
+         * @description The topic's learn stops with the learner's new items and what each step needs (D70).
+         */
+        get: operations["learn_topic_api_topics__topic_id__learn_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slides/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Slide Image
+         * @description A rendered slide page (D71), for signed-in learners while slides are shown.
+         */
+        get: operations["slide_image_api_slides__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items": {
         parameters: {
             query?: never;
@@ -176,6 +316,87 @@ export interface paths {
         patch: operations["edit_item_api_items__item_id__patch"];
         trace?: never;
     };
+    "/api/pool/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Courses
+         * @description The courses whose questions the learner shares (D1, D2).
+         */
+        get: operations["shared_courses_api_pool_sharing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pool/{course_id}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sharing
+         * @description Share all the learner's questions in a joined course, or stop (D1, D2, D79).
+         */
+        put: operations["set_sharing_api_pool__course_id__sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pool/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Course Pool
+         * @description Classmates' shared questions, grouped and ranked by what the learner is missing (D7), and
+         *     the questions sharing classmates have learnt most (D83).
+         */
+        get: operations["course_pool_api_pool__course_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pool/{course_id}/items/{item_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Item
+         * @description Copy a classmate's question into the learner's set as their own item (D79).
+         */
+        post: operations["copy_item_api_pool__course_id__items__item_id__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviews/due": {
         parameters: {
             query?: never;
@@ -196,6 +417,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Upcoming
+         * @description The learner's next review days after today, counted per topic, soonest first.
+         */
+        get: operations["list_upcoming_api_reviews_upcoming_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Memory Levels
+         * @description The learner's own reviewed items counted per topic and memory level 1–6 (D76).
+         */
+        get: operations["list_memory_levels_api_reviews_levels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviews": {
         parameters: {
             query?: never;
@@ -206,10 +467,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Submit Answer
-         * @description Grade a typed answer. The schedule changes only when the outcome is recorded.
+         * Grade Answer
+         * @description Grade a typed answer. The schedule changes only when the learner presses a button.
          */
-        post: operations["submit_answer_api_reviews_post"];
+        post: operations["grade_answer_api_reviews_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -226,10 +487,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record Outcome
+         * Schedule Next Review
          * @description Record the button the learner pressed and reschedule the item.
          */
-        post: operations["record_outcome_api_reviews__review_id__outcome_post"];
+        post: operations["schedule_next_review_api_reviews__review_id__outcome_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -255,25 +516,6 @@ export interface components {
              */
             peeked: boolean;
         };
-        /** Attempt */
-        Attempt: {
-            /**
-             * Review Id
-             * Format: uuid
-             */
-            review_id: string;
-            /** Verdict */
-            verdict: ("correct" | "not_quite") | null;
-            /**
-             * Verdict Source
-             * @enum {string}
-             */
-            verdict_source: "exact_match" | "grader" | "self_marked" | "peeked" | "skipped";
-            /** Reason */
-            reason: string | null;
-            /** Target Answer */
-            target_answer: string;
-        };
         /** Course */
         Course: {
             /**
@@ -287,8 +529,20 @@ export interface components {
             course_code: string;
             /** Name */
             name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "course" | "word_list";
             /** Topics */
             topics: components["schemas"]["CourseTopic"][];
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "vi";
+            /** Languages */
+            languages: ("en" | "vi")[];
         };
         /** CourseTopic */
         CourseTopic: {
@@ -334,6 +588,41 @@ export interface components {
             /** Is New */
             is_new: boolean;
         };
+        /**
+         * Example
+         * @description A word card's example sentence, shown with the answer (never in the question).
+         */
+        Example: {
+            /** Text */
+            text: string;
+            /** Reading */
+            reading: string | null;
+            /** Translation */
+            translation: string | null;
+        };
+        /** GradedAttempt */
+        GradedAttempt: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Verdict */
+            verdict: ("correct" | "not_quite") | null;
+            /**
+             * Verdict Source
+             * @enum {string}
+             */
+            verdict_source: "exact_match" | "grader" | "self_marked" | "peeked" | "skipped";
+            /** Reason */
+            reason: string | null;
+            /** Target Answer */
+            target_answer: string;
+            /** Answer Note */
+            answer_note: string | null;
+            example?: components["schemas"]["Example"] | null;
+            meaning?: components["schemas"]["Meaning"] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -368,6 +657,8 @@ export interface components {
             question: string;
             /** Answer */
             answer: string;
+            /** Answer Note */
+            answer_note: string | null;
             /**
              * Topic Id
              * Format: uuid
@@ -380,6 +671,8 @@ export interface components {
              * Format: date-time
              */
             added_at: string;
+            example?: components["schemas"]["Example"] | null;
+            meaning?: components["schemas"]["Meaning"] | null;
         };
         /** ItemCreate */
         ItemCreate: {
@@ -405,6 +698,21 @@ export interface components {
             question: string;
             /** Answer */
             answer: string;
+        };
+        /** JoinRequest */
+        JoinRequest: {
+            /** University Code */
+            university_code: string;
+            /** Student Id */
+            student_id: string;
+            /** Course Code */
+            course_code: string;
+        };
+        /** Joined */
+        Joined: {
+            course: components["schemas"]["Course"];
+            /** Already Joined */
+            already_joined: boolean;
         };
         /** Journey */
         Journey: {
@@ -445,13 +753,138 @@ export interface components {
             question: string;
             /** Title */
             title: string;
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
             /** Cards */
             cards: {
                 [key: string]: unknown;
             }[];
         };
-        /** Outcome */
-        Outcome: {
+        /** LanguageChoice */
+        LanguageChoice: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "vi";
+        };
+        /** LearnItem */
+        LearnItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "vocabulary" | "exam_concept";
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Answer Note */
+            answer_note: string | null;
+            /** Source Document */
+            source_document: string | null;
+            /** Source Slide */
+            source_slide: number | null;
+            /** Source Quote */
+            source_quote: string | null;
+            /** Gap */
+            gap: {
+                [key: string]: unknown;
+            } | null;
+            /** Key Terms */
+            key_terms: string[];
+            /** Choices */
+            choices: string[];
+            /** Slide */
+            slide: {
+                [key: string]: unknown;
+            } | null;
+            /** Is Own */
+            is_own: boolean;
+            example?: components["schemas"]["Example"] | null;
+            meaning?: components["schemas"]["Meaning"] | null;
+        };
+        /** LearnPlan */
+        LearnPlan: {
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Topic Name */
+            topic_name: string;
+            /** Course Code */
+            course_code: string;
+            /**
+             * Course Kind
+             * @enum {string}
+             */
+            course_kind: "course" | "word_list";
+            /** Stops */
+            stops: components["schemas"]["LearnStop"][];
+        };
+        /** LearnStop */
+        LearnStop: {
+            /** Title */
+            title: string;
+            /** Question */
+            question: string | null;
+            /** Hook */
+            hook: string | null;
+            /** Cards */
+            cards: {
+                [key: string]: unknown;
+            }[];
+            /** Item Count */
+            item_count: number;
+            /** Items */
+            items: components["schemas"]["LearnItem"][];
+        };
+        /** Library */
+        Library: {
+            /** University Courses */
+            university_courses: number;
+            /** Course Questions */
+            course_questions: number;
+            /** Word Lists */
+            word_lists: number;
+            /** Words */
+            words: number;
+        };
+        /**
+         * Meaning
+         * @description A word card's meaning, shown with the answer: in the course's language, with the other
+         *     language's meaning when the card has both (D80).
+         */
+        Meaning: {
+            /** Text */
+            text: string;
+            /** Part Of Speech */
+            part_of_speech: string | null;
+            /** Other Language */
+            other_language: string | null;
+            /** Other Text */
+            other_text: string | null;
+        };
+        /** MemoryLevelCount */
+        MemoryLevelCount: {
+            /** Topic Id */
+            topic_id: string | null;
+            /** Level */
+            level: number;
+            /** Count */
+            count: number;
+        };
+        /** NextReview */
+        NextReview: {
             /**
              * Due On
              * Format: date
@@ -473,6 +906,99 @@ export interface components {
              */
             i_was_right: boolean;
         };
+        /** PoolEntry */
+        PoolEntry: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "vocabulary" | "exam_concept";
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Topic Name */
+            topic_name: string;
+            /** Other Wordings */
+            other_wordings: string[];
+            /** Revising Count */
+            revising_count: number | null;
+            /** Learnt Count */
+            learnt_count: number | null;
+            /** In My Set */
+            in_my_set: boolean;
+            /** Copied */
+            copied: boolean;
+            /** From Slides */
+            from_slides: boolean;
+        };
+        /** PoolView */
+        PoolView: {
+            /**
+             * Course Id
+             * Format: uuid
+             */
+            course_id: string;
+            /** Sharing Count */
+            sharing_count: number | null;
+            /** Missing Count */
+            missing_count: number;
+            /** Entries */
+            entries: components["schemas"]["PoolEntry"][];
+            /** Popular */
+            popular: components["schemas"]["PoolEntry"][];
+        };
+        /** PublicCourse */
+        PublicCourse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Course Code */
+            course_code: string;
+            /** Name */
+            name: string;
+            /** Part Count */
+            part_count: number;
+            /** Word Count */
+            word_count: number;
+            /** Joined */
+            joined: boolean;
+            /** Languages */
+            languages: ("en" | "vi")[];
+        };
+        /** PublicJoinRequest */
+        PublicJoinRequest: {
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "vi";
+        };
+        /** SharedCourses */
+        SharedCourses: {
+            /** Course Ids */
+            course_ids: string[];
+            /** Min Cohort */
+            min_cohort: number;
+        };
+        /** Sharing */
+        Sharing: {
+            /** Sharing */
+            sharing: boolean;
+        };
         /** StudyItem */
         StudyItem: {
             /**
@@ -489,6 +1015,8 @@ export interface components {
             question: string;
             /** Answer */
             answer: string;
+            /** Answer Note */
+            answer_note: string | null;
             /** Source Document */
             source_document: string | null;
             /** Source Slide */
@@ -497,6 +1025,8 @@ export interface components {
             source_quote: string | null;
             /** Is Own */
             is_own: boolean;
+            example?: components["schemas"]["Example"] | null;
+            meaning?: components["schemas"]["Meaning"] | null;
         };
         /** TopicStarted */
         TopicStarted: {
@@ -518,6 +1048,18 @@ export interface components {
             course_name: string;
             /** Items */
             items: components["schemas"]["StudyItem"][];
+        };
+        /** UpcomingReviews */
+        UpcomingReviews: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Topic Id */
+            topic_id: string | null;
+            /** Count */
+            count: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -577,6 +1119,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Course"][];
+                };
+            };
+        };
+    };
+    join_course_api_courses_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Joined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    library_api_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Library"];
+                };
+            };
+        };
+    };
+    public_courses_api_courses_public_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCourse"][];
+                };
+            };
+        };
+    };
+    join_public_course_api_courses__course_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublicJoinRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Joined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_course_language_api_courses__course_id__language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Course"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -691,6 +1376,66 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    learn_topic_api_topics__topic_id__learn_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    slide_image_api_slides__path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -824,6 +1569,122 @@ export interface operations {
             };
         };
     };
+    shared_courses_api_pool_sharing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedCourses"];
+                };
+            };
+        };
+    };
+    set_sharing_api_pool__course_id__sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sharing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    course_pool_api_pool__course_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_item_api_pool__course_id__items__item_id__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_due_api_reviews_due_get: {
         parameters: {
             query?: never;
@@ -844,7 +1705,47 @@ export interface operations {
             };
         };
     };
-    submit_answer_api_reviews_post: {
+    list_upcoming_api_reviews_upcoming_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingReviews"][];
+                };
+            };
+        };
+    };
+    list_memory_levels_api_reviews_levels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryLevelCount"][];
+                };
+            };
+        };
+    };
+    grade_answer_api_reviews_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -863,7 +1764,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Attempt"];
+                    "application/json": components["schemas"]["GradedAttempt"];
                 };
             };
             /** @description Validation Error */
@@ -877,7 +1778,7 @@ export interface operations {
             };
         };
     };
-    record_outcome_api_reviews__review_id__outcome_post: {
+    schedule_next_review_api_reviews__review_id__outcome_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -898,7 +1799,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Outcome"];
+                    "application/json": components["schemas"]["NextReview"];
                 };
             };
             /** @description Validation Error */

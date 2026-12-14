@@ -3,7 +3,8 @@ const ARM_ANGLES = [0, 60, 120, 180, 240, 300]
 /** The SnowLearning mark: an original six-arm snowflake, plus the wordmark. */
 export function Logo({ size = 'md', showWordmark = true }: { size?: 'sm' | 'md'; showWordmark?: boolean }) {
   const box = size === 'sm' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-xl'
-  const text = size === 'sm' ? 'text-sm' : 'text-base'
+  // The phone header has no room for the name on the narrowest screens.
+  const text = size === 'sm' ? 'text-sm max-[374px]:hidden' : 'text-base'
   return (
     <span className="inline-flex items-center gap-2.5 shrink-0">
       <span

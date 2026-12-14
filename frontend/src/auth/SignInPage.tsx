@@ -1,14 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, BookOpen, CheckCircle2, Moon, Sun } from 'lucide-react'
+import { api } from '../api/client'
+import type { components } from '../api/schema'
 import { Logo } from '../components/Logo'
+import { ForgettingCurve } from './ForgettingCurve'
 import type { Theme } from '../lib/theme'
 import { signInWithGoogle } from './useAuth'
 
+type Library = components['schemas']['Library']
+
 /** Ported from design-reference SignInView.tsx, without its preview-state controls.
- *  Any Google account can sign in (D19); there is no separate sign-up. */
+ *  Any Google account can sign in (D19); there is no separate sign-up. Below the sign-in card: what
+ *  the library holds (catalogue counts, no sign-in needed) and how the method works, with an
+ *  illustrated forgetting curve (D81). */
 export function SignInPage({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [library, setLibrary] = useState<Library | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api
+      .GET('/api/library')
+      .then(({ data }) => live && data && setLibrary(data))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
 
   async function signIn() {
     setBusy(true)
@@ -31,8 +50,8 @@ export function SignInPage({ theme, onToggleTheme }: { theme: Theme; onToggleThe
         </button>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <main className="flex-1 px-4 py-8 sm:py-12 space-y-14 sm:space-y-20">
+        <div className="w-full max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p className="text-sm font-medium text-[var(--sl-accent-ink)]">Exam revision · Spaced repetition</p>
             <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-balance leading-tight">
@@ -58,7 +77,8 @@ export function SignInPage({ theme, onToggleTheme }: { theme: Theme; onToggleThe
             <div className="bg-[var(--sl-surface)] border border-[var(--sl-border)] rounded-2xl p-6 sm:p-8 shadow-sm">
               <h2 className="font-display text-xl font-semibold">Sign in to SnowLearning</h2>
               <p className="mt-1.5 text-sm text-[var(--sl-ink-secondary)]">
-                Use any personal or university Google account. No separate sign-up is needed.
+                Use any personal or university Google account. No separate sign-up is needed, and your progress is
+                saved to your account.
               </p>
 
               {error && (
@@ -107,7 +127,76 @@ export function SignInPage({ theme, onToggleTheme }: { theme: Theme; onToggleThe
             </div>
           </div>
         </div>
+
+        {library && (
+          <section aria-label="What you can study" className="w-full max-w-4xl mx-auto">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border border-[var(--sl-border)] bg-[var(--sl-surface)] divide-[var(--sl-border)] max-sm:[&>div:nth-child(-n+2)]:border-b sm:divide-x max-sm:[&>div:nth-child(odd)]:border-r border-collapse">
+              {[
+                [library.university_courses, library.university_courses === 1 ? 'FUV course' : 'FUV courses'],
+                [library.course_questions, 'questions from lecture slides'],
+                [library.word_lists, 'word lists, IELTS and HSK'],
+                [library.words, 'words to learn'],
+              ].map(([value, label]) => (
+                <div key={label} className="px-5 py-4 border-[var(--sl-border)]">
+                  <dt className="sr-only">{label}</dt>
+                  <dd className="font-display text-2xl sm:text-3xl font-bold tabular-nums text-[var(--sl-ink)]">
+                    {value.toLocaleString()}
+                  </dd>
+                  <dd className="mt-0.5 text-xs sm:text-sm text-[var(--sl-ink-secondary)]">{label}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        <section aria-labelledby="method-title" className="w-full max-w-4xl mx-auto space-y-6">
+          <div>
+            <h2 id="method-title" className="font-display text-2xl font-semibold tracking-tight">
+              How it works
+            </h2>
+            <p className="mt-1 text-sm text-[var(--sl-ink-secondary)]">
+              Three habits that make revision stick, done for you in short daily sessions.
+            </p>
+          </div>
+          <div className="grid gap-6 lg:grid-cols-12 items-start">
+            <ol className="lg:col-span-5 space-y-4">
+              {METHOD.map((step, i) => (
+                <li key={step.title} className="flex gap-4">
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[var(--sl-accent-soft)] text-[var(--sl-accent-ink)] font-display font-semibold tabular-nums">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-semibold text-[var(--sl-ink)]">{step.title}</h3>
+                    <p className="mt-0.5 text-sm text-[var(--sl-ink-secondary)] leading-relaxed">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="lg:col-span-7 rounded-2xl border border-[var(--sl-border)] bg-[var(--sl-surface)] p-5">
+              <h3 className="text-sm font-semibold text-[var(--sl-ink)]">How much you still remember</h3>
+              <div className="mt-3">
+                <ForgettingCurve />
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   )
 }
+
+/** The method in three steps (D70, D30, D51), in learners' words. */
+const METHOD = [
+  {
+    title: 'Learn one short stop',
+    body: 'Five minutes on one idea: read it beside your professor’s slide, then fill in the missing words.',
+  },
+  {
+    title: 'Type the answer from memory',
+    body: 'Pulling an answer out of your head is what makes it stay. Your own words are fine: answers are graded on meaning.',
+  },
+  {
+    title: 'Review just before you forget',
+    body: 'Each card comes back tomorrow, then in about a week, then later still. A few minutes a day keeps it all fresh.',
+  },
+]

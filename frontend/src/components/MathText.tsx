@@ -23,13 +23,33 @@ function splitMathSegments(input: string): Segment[] {
   return segments
 }
 
-/** Text with KaTeX formulas (questions may contain math; answers are words, D54). */
+/** Plain text with **key words** marked (journey cards highlight them, D73). */
+function Marked({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g)
+  if (parts.length === 1) return <>{text}</>
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <mark key={i} className="rounded bg-[var(--sl-accent-soft)] px-0.5 font-semibold text-inherit">
+            {part}
+          </mark>
+        ) : (
+          <Fragment key={i}>{part}</Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
+/** Text with KaTeX formulas (questions may contain math; answers are words, D54) and
+ *  **marked** key words. */
 export function MathText({ text, className = '' }: { text: string; className?: string }) {
   const segments = useMemo(() => splitMathSegments(text), [text])
   return (
     <span className={`whitespace-pre-wrap ${className}`}>
       {segments.map((seg, idx) => {
-        if (seg.type === 'text') return <Fragment key={idx}>{seg.content}</Fragment>
+        if (seg.type === 'text') return <Marked key={idx} text={seg.content} />
         // KaTeX escapes its input and builds the markup itself, so its output is safe to inject.
         const html = katex.renderToString(seg.content, {
           displayMode: seg.type === 'display',
