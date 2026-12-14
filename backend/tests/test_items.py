@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.modules import courses
 from app.modules.courses.models import Course, LearnerItem, RevisionItem, Topic
 from app.modules.courses.seed import COURSES, seed_courses
+from tests.joining import join, join_all, join_all_as
 
 NEW_ITEM = {"question": "What does CPU stand for?", "answer": "Central processing unit"}
 
@@ -18,21 +19,24 @@ def _seeded(session: Session) -> None:
 
 
 def _general_review(session: Session) -> uuid.UUID:
-    cs203 = next(c for c in courses.list_courses(session, uuid.uuid4()) if c.course_code == "CS203")
-    return cs203.topics[-1].id
+    return courses.find_topic(
+        session, university_code="FUV", course_code="CS203", topic_name=courses.GENERAL_REVIEW
+    )
 
 
 def _item(client: TestClient, **overrides) -> dict:
     """NEW_ITEM under CS203's General Review, picked the way the app does: from /api/courses."""
-    cs203 = next(c for c in client.get("/api/courses").json() if c["course_code"] == "CS203")
+    cs203 = join(client, "CS203")
     general = next(t for t in cs203["topics"] if t["is_general_review"])
     return {**NEW_ITEM, "topic_id": general["id"], **overrides}
 
 
 def _other_user(session: Session) -> uuid.UUID:
-    return session.scalar(
+    other = session.scalar(
         text("INSERT INTO users (firebase_uid) VALUES ('someone-else') RETURNING id")
     )
+    join_all_as(session, other)
+    return other
 
 
 def _count(session: Session, model: type) -> int:
@@ -163,6 +167,7 @@ def test_seed_creates_courses_and_topics_once(session: Session) -> None:
 
 
 def test_courses_list_their_topics_with_general_review_last(client: TestClient) -> None:
+    join_all(client)
     listed = client.get("/api/courses").json()
 
     assert [c["course_code"] for c in listed] == sorted(c["course_code"] for c in COURSES)
@@ -176,7 +181,7 @@ def test_courses_list_their_topics_with_general_review_last(client: TestClient) 
 
 
 def test_item_can_go_under_a_lecture_topic(client: TestClient) -> None:
-    cs311 = next(c for c in client.get("/api/courses").json() if c["course_code"] == "CS311")
+    cs311 = join(client, "CS311")
     attention = next(t for t in cs311["topics"] if t["name"] == "Attention and Transformers")
 
     created = client.post("/api/items", json={**NEW_ITEM, "topic_id": attention["id"]})

@@ -24,6 +24,7 @@ from app.modules.generator.jobs import (
     recheck_journey,
 )
 from app.modules.generator.pipeline import build_request
+from tests.joining import join
 from tests.test_generator import MANIFEST, TOPIC, slides_dir  # noqa: F401 (fixture)
 
 MOORE_QUOTE = "the outputs depend only on the current state"
@@ -36,6 +37,9 @@ def _card(kind: str = "concept", **fields) -> dict:
         "think": {"prompt": "What do Moore outputs depend on?", "answer": "The current state."},
         "analogy": {"text": "Like a traffic light that shows a colour for each phase."},
         "example": {"heading": "Two states", "steps": ["Start in A", "Input 1 moves to B"]},
+        "steps": {"heading": "Run the machine", "steps": ["Read the input", "Move to the next state"]},
+        "table": {"heading": "Next state", "columns": ["State", "Input 0", "Input 1"], "rows": [["A", "A", "B"], ["B", "A", "B"]]},
+        "diagram": {"mermaid": 'stateDiagram-v2\n  A --> B: "1"\n  B --> A: "0"', "caption": "Each input moves the machine along an arrow."},
     }[kind]
     return {"kind": kind, "document": 1, "page": 3, "quote": MOORE_QUOTE, **defaults, **fields}
 
@@ -126,6 +130,71 @@ def test_cards_keep_only_their_own_fields(slides_dir: Path) -> None:  # noqa: F8
     content, _ = _checked(slides_dir, _raw([_card(prompt="stray", latex="x")]))
 
     assert set(content["stops"][0]["cards"][0]) == {"kind", "heading", "text", "points", "cite"}
+
+
+def test_steps_cards_are_grounded_while_tables_and_diagrams_may_go_beyond(slides_dir: Path) -> None:  # noqa: F811
+    content, flagged = _checked(
+        slides_dir,
+        _raw([
+            _card("steps", quote=""),
+            _card("table", document=0, page=0, quote=""),
+            _card("diagram", document=0, page=0, quote=""),
+        ]),
+    )
+
+    steps, table, diagram = content["stops"][0]["cards"]
+    assert flagged == 1
+    assert steps["problem"] == "needs a quote from its page (D9)"
+    assert "problem" not in table and "problem" not in diagram
+    assert set(diagram) == {"kind", "heading", "mermaid", "caption", "cite"}
+
+
+@pytest.mark.parametrize(
+    ("fields", "problem"),
+    [
+        ({"columns": ["Only one"], "rows": [["x"]]}, "a table needs 2 to 5 columns"),
+        ({"rows": [["A", "B"]]}, "every table row needs one cell per column"),
+        ({"rows": [["A", "A", "B"]] * 9}, "a table has at most 8 rows"),
+    ],
+)
+def test_badly_shaped_tables_are_flagged(slides_dir: Path, fields: dict, problem: str) -> None:  # noqa: F811
+    content, _ = _checked(slides_dir, _raw([_card("table", **fields)]))
+
+    assert content["stops"][0]["cards"][0]["problem"] == problem
+
+
+@pytest.mark.parametrize(
+    ("source", "problem"),
+    [
+        ("pie title Pets", "diagram must start with one of"),
+        ('flowchart LR\n  A --> B\n  click A "https://example.com"', "diagram uses click handlers"),
+        ("%%{init: {'theme': 'dark'}}%%\nflowchart LR\n  A --> B", "diagram must start with one of"),
+        ("flowchart LR\n  A[\"<script>x</script>\"] --> B", "diagram uses click handlers"),
+    ],
+)
+def test_unsafe_or_unknown_diagrams_are_flagged(slides_dir: Path, source: str, problem: str) -> None:  # noqa: F811
+    content, _ = _checked(slides_dir, _raw([_card("diagram", mermaid=source)]))
+
+    assert content["stops"][0]["cards"][0]["problem"].startswith(problem)
+
+
+def test_stops_keep_their_hook(slides_dir: Path) -> None:  # noqa: F811
+    raw = _raw()
+    raw["stops"][0]["hook"] = "  Why does a vending machine need to remember anything?  "
+
+    content, _ = _checked(slides_dir, raw)
+
+    assert content["stops"][0]["hook"] == "Why does a vending machine need to remember anything?"
+
+
+def test_pacing_notes_point_out_hard_to_follow_stops(slides_dir: Path) -> None:  # noqa: F811
+    content, _ = _checked(slides_dir, _raw([_card(), _card(), _card()]))
+
+    assert journey.pacing_notes(content) == [
+        "stop 1: no hook saying why the question matters",
+        "stop 1: three concept cards in a row",
+        "stop 1: no think card",
+    ]
 
 
 # --- Generate, recheck, load -----------------------------------------------------------------
@@ -220,6 +289,7 @@ def test_a_topic_without_a_journey_is_not_found(client: TestClient, session: Ses
         session, university_code="FUV", course_code="CS301", topic_name="Models"
     )
     assert client.get(f"/api/topics/{topic_id}/journey").status_code == 404
+    join(client, "CS301")
     listed = [t for c in client.get("/api/courses").json() for t in c["topics"] if t["id"] == str(topic_id)]
     assert listed[0]["has_journey"] is False
 
@@ -229,6 +299,7 @@ def test_journey_starts_at_the_map_and_remembers_progress(client: TestClient, pl
     assert first["title"] == "Project planning"
     assert [stop["title"] for stop in first["stops"]] == ["Stop 1", "Stop 2"]
     assert (first["completed_stops"], first["current_stop"]) == ([], 0)
+    join(client, "CS301")
     listed = [t for c in client.get("/api/courses").json() for t in c["topics"] if t["id"] == str(planning)]
     assert listed[0]["has_journey"] is True
 

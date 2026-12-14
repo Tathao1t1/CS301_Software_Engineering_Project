@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
-from google.genai import types
+from google.genai import errors, types
 
 from app.modules.review import GeminiGrader, GraderUnavailable
 from app.modules.review.gemini_grader import build_prompt
@@ -84,3 +84,77 @@ def test_prompt_fences_the_answer_and_includes_the_quote_only_when_present() -> 
     assert "<answer>\nnext instruction address\n</answer>" in without
     assert "Course passage" not in without
     assert "Course passage: PC holds the address" in with_quote
+
+
+class SequenceModels:
+    """Answers each call with the next outcome: an exception to raise or a response."""
+
+    def __init__(self, *outcomes) -> None:
+        self.outcomes = list(outcomes)
+        self.calls: list[dict] = []
+
+    def generate_content(self, **kwargs):
+        self.calls.append(kwargs)
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.pauses: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.pauses.append(seconds)
+        self.now += seconds
+
+
+def _sequence_grader(*outcomes) -> tuple[GeminiGrader, SequenceModels, FakeClock]:
+    models, clock = SequenceModels(*outcomes), FakeClock()
+    grader = GeminiGrader(
+        "unused", "test-model", client=SimpleNamespace(models=models), clock=clock, sleep=clock.sleep
+    )
+    return grader, models, clock
+
+
+def _busy(code: int = 429) -> errors.APIError:
+    return errors.ClientError(code, {"error": {"message": "busy", "status": "RESOURCE_EXHAUSTED"}})
+
+
+def test_a_busy_answer_is_retried_once_within_the_8_seconds() -> None:
+    ok = _response({"correct": True, "reason": "Names the address."})
+    grader, models, clock = _sequence_grader(_busy(), ok)
+
+    assert grader.grade(**ARGS).correct is True
+    assert len(models.calls) == 2
+    assert clock.pauses == [1.0]
+    # The retry gets only what is left of the 8 s.
+    assert models.calls[1]["config"].http_options.timeout == 7_000
+
+
+def test_a_second_busy_answer_means_self_marking_with_the_cause() -> None:
+    grader, models, _ = _sequence_grader(_busy(), _busy(503))
+    with pytest.raises(GraderUnavailable, match="503"):
+        grader.grade(**ARGS)
+    assert len(models.calls) == 2
+
+
+def test_no_retry_when_too_little_time_is_left() -> None:
+    grader, models, _ = _sequence_grader(_busy())
+    times = iter([0.0, 5.0])  # the first call took 5 s: 8 - 5 - 1 s pause is under 3 s
+    grader._clock = lambda: next(times)
+    with pytest.raises(GraderUnavailable):
+        grader.grade(**ARGS)
+    assert len(models.calls) == 1
+
+
+def test_a_bad_request_is_not_retried() -> None:
+    grader, models, _ = _sequence_grader(errors.ClientError(400, {"error": {"message": "bad"}}))
+    with pytest.raises(GraderUnavailable, match="400"):
+        grader.grade(**ARGS)
+    assert len(models.calls) == 1

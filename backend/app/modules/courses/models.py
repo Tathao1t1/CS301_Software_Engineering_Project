@@ -25,6 +25,8 @@ class Course(Base):
     university_code: Mapped[str] = mapped_column(Text)
     course_code: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
+    # "course" for a university course, "word_list" for a public vocabulary list (D68).
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'course'"))
 
 
 class Topic(Base):
@@ -44,7 +46,12 @@ class RevisionItem(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=_new_id)
     format: Mapped[str] = mapped_column(Text)
     question: Mapped[str] = mapped_column(Text)
+    # The question in Vietnamese, for learners who read the course in Vietnamese (D77); word
+    # lists only. Null falls back to `question`.
+    question_vi: Mapped[str | None] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
+    # Shown with the answer but never graded, e.g. pinyin on an HSK word (D68).
+    answer_note: Mapped[str | None] = mapped_column(Text)
     author_id: Mapped[uuid.UUID | None]
     # Every item has a topic: a personal item goes under a course topic or the course's
     # General Review (D56).
@@ -54,6 +61,15 @@ class RevisionItem(Base):
     source_lecture: Mapped[int | None]
     source_slide: Mapped[int | None]
     source_quote: Mapped[str | None] = mapped_column(Text)
+    # What a learn session needs beyond question and answer (D70, D71): {"gap": {text, answer,
+    # wrong}, "key_terms": [...], "slide": {"image": path under SLIDES_DIR, "boxes": [...]}}.
+    learn_aids: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Word cards: an example sentence {"text", "reading", "en", "vi", "source"}, shown with the
+    # answer and never in the question.
+    example: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Word cards: the meanings without the question's hints {"en", "vi", "pos", "pos_vi"},
+    # shown with the answer.
+    meaning: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=_now)
     updated_at: Mapped[datetime] = mapped_column(server_default=_now)
 
@@ -69,6 +85,23 @@ class LearnerItem(Base):
         ForeignKey("revision_items.id", ondelete="CASCADE")
     )
     added_at: Mapped[datetime] = mapped_column(server_default=_now)
+
+
+class CourseMember(Base):
+    """A course the learner has joined (D24, D74): its topics appear on their Courses screen
+    and in the item picker. The student ID is stored only to count pilot participants and is
+    never returned by the API (D43); public word lists are joined without one."""
+
+    __tablename__ = "course_members"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    course_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True
+    )
+    student_id: Mapped[str | None] = mapped_column(Text)
+    # The language this learner reads the course's questions in: "en" or "vi" (D77).
+    language: Mapped[str] = mapped_column(Text, server_default=text("'en'"))
+    joined_at: Mapped[datetime] = mapped_column(server_default=_now)
 
 
 class LearnerTopic(Base):

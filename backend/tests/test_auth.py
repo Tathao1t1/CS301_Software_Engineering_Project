@@ -27,6 +27,7 @@ from app.api.users import User
 from app.config import Settings, settings
 from app.main import app
 from app.modules.courses.seed import seed_courses
+from tests.joining import join
 
 PROJECT = "demo-test-project"
 # Real time: google-auth checks exp and iat against the system clock.
@@ -197,7 +198,7 @@ def signed_in(client: TestClient, session: Session) -> Iterator[TestClient]:
 
 
 def _add_item(client: TestClient, headers: dict) -> dict:
-    topic_id = client.get("/api/courses", headers=headers).json()[0]["topics"][-1]["id"]
+    topic_id = join(client, "CS201", headers)["topics"][-1]["id"]
     item = {"question": "What is a stack?", "answer": "Last in, first out", "topic_id": topic_id}
     response = client.post("/api/items", json=item, headers=headers)
     assert response.status_code == 201

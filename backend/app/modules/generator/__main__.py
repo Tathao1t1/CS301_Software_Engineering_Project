@@ -105,7 +105,10 @@ def _journey(manifest, topics, slides_dir: Path) -> int:
 
 def _journey_recheck(manifest, topics, slides_dir: Path) -> None:
     for position, topic in topics:
-        print(_journey_line(position, recheck_journey(manifest, position, topic, slides_dir)))
+        output = recheck_journey(manifest, position, topic, slides_dir)
+        print(_journey_line(position, output))
+        for note in output.notes:
+            print(f"    note: {note}")
 
 
 def _journey_load(manifest, topics, slides_dir: Path) -> None:

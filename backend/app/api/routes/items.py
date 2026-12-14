@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.api.deps import CurrentUser, DbSession
+from app.api.examples import Example, Meaning
 from app.modules import courses
 
 router = APIRouter(tags=["items"])
@@ -33,9 +34,12 @@ class Item(BaseModel):
     format: courses.ItemFormat
     question: str
     answer: str
+    answer_note: str | None
     topic_id: uuid.UUID
     is_own: bool
     added_at: datetime
+    example: Example | None = None
+    meaning: Meaning | None = None
 
 
 _NOT_IN_SET = HTTPException(status.HTTP_404_NOT_FOUND, "Item not found in your set.")

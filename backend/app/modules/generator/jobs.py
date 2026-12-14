@@ -7,14 +7,15 @@ Output goes to `<SLIDES_DIR>/<folder>/generated/`, outside git like the slides (
 
 import json
 import re
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from app.modules import courses
-from app.modules.generator import journey
+from app.modules.generator import journey, slides
 from app.modules.generator.manifests import CourseManifest, TopicSource
 from app.modules.generator.pipeline import (
     Candidate,
@@ -113,13 +114,50 @@ def recheck_topic(
             question=item["question"],
             answer=item["answer"],
             format=item["format"],
+            gap=item.get("gap"),
+            key_terms=tuple(item.get("key_terms", ())),
+            model=item.get("model"),
+            stop=item.get("stop"),
         )
         for item in data["accepted"] + data["rejected"]
     ]
     result = check(candidates, request)
+    journey_file = journey_path(manifest, slides_dir, position, topic)
+    if journey_file.exists():
+        result = place_in_stops(result, json.loads(journey_file.read_text())["journey"])
     data["accepted"], data["rejected"] = result.accepted, result.rejected
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
     return TopicOutput(topic, path, result)
+
+
+# A stop is learned in about five minutes (D73): the journey cards, then this many questions.
+MAX_QUESTIONS_PER_STOP = 5
+
+
+def place_in_stops(result: TopicResult, content: dict) -> TopicResult:
+    """When the topic has a journey, every item must name the stop that teaches it and carry a
+    gap, and no stop takes more than MAX_QUESTIONS_PER_STOP items (D73). Items that break this
+    are rejected with the reason, in file order, so the reviewer splits the stop or moves them."""
+    titles = {stop["title"] for stop in content["stops"]}
+    counts: Counter[str] = Counter()
+    placed = TopicResult(rejected=list(result.rejected))
+    for item in result.accepted:
+        stop = item.get("stop")
+        if not item.get("gap"):
+            reason = "needs a gap for the Fill the gap step"
+        elif stop not in titles:
+            reason = f"stop {stop!r} is not a stop of the topic's journey"
+        elif counts[stop] >= MAX_QUESTIONS_PER_STOP:
+            reason = (
+                f"stop {stop!r} already has {MAX_QUESTIONS_PER_STOP} questions:"
+                " split the stop in the journey or move this question"
+            )
+        else:
+            counts[stop] += 1
+            placed.accepted.append(item)
+            continue
+        placed.rejected.append({**item, "reason": reason})
+    return placed
 
 
 def load_topic(
@@ -145,10 +183,46 @@ def load_topic(
             source_lecture=topic.lecture,
             source_slide=item["page"],
             source_quote=item["quote"],
+            learn_aids=learn_aids(manifest, item, slides_dir),
         )
         for item in accepted
     ]
     return courses.add_slide_items(session, topic_id, items)
+
+
+def learn_aids(manifest: CourseManifest, item: dict, slides_dir: Path) -> dict:
+    """An item's gap, key terms and slide image for learn sessions (D70, D71)."""
+    aids: dict = {
+        "slide": slides.slide_aid(
+            slides_dir,
+            manifest.folder,
+            item["document_file"],
+            item["page"],
+            item["quote"],
+            item.get("key_terms") or (),
+        )
+    }
+    if item.get("gap"):
+        aids["gap"] = item["gap"]
+    if item.get("key_terms"):
+        aids["key_terms"] = item["key_terms"]
+    if item.get("stop"):
+        aids["stop"] = item["stop"]
+    return aids
+
+
+def add_slide_images(manifest: CourseManifest, content: dict, slides_dir: Path) -> dict:
+    """A journey whose cited cards also carry their slide image and quote boxes (D71)."""
+    for stop in content["stops"]:
+        for card in stop["cards"]:
+            cite = card.get("cite")
+            if cite and cite.get("document_file") and cite.get("page"):
+                cite.update(
+                    slides.slide_aid(
+                        slides_dir, manifest.folder, cite["document_file"], cite["page"], cite["quote"]
+                    )
+                )
+    return content
 
 
 # --- Learning journeys (D64) ---------------------------------------------------------------
@@ -164,6 +238,7 @@ class JourneyOutput:
     stops: int
     cards: int
     flagged: int
+    notes: list[str] = field(default_factory=list)
 
 
 def journey_path(manifest: CourseManifest, slides_dir: Path, position: int, topic: TopicSource) -> Path:
@@ -172,7 +247,25 @@ def journey_path(manifest: CourseManifest, slides_dir: Path, position: int, topi
 
 def _journey_output(topic: TopicSource, path: Path, content: dict, flagged: int) -> JourneyOutput:
     stops = content["stops"]
-    return JourneyOutput(topic, path, len(stops), sum(len(s["cards"]) for s in stops), flagged)
+    cards = sum(len(s["cards"]) for s in stops)
+    notes = journey.pacing_notes(content) + _question_notes(path, content)
+    return JourneyOutput(topic, path, len(stops), cards, flagged, notes)
+
+
+def _question_notes(journey_file: Path, content: dict) -> list[str]:
+    """How many accepted items each stop has, from the topic's item file (D73)."""
+    items_file = journey_file.parent.parent / OUTPUT_DIR_NAME / journey_file.name
+    if not items_file.exists():
+        return []
+    counts = Counter(item.get("stop") for item in json.loads(items_file.read_text())["accepted"])
+    notes = []
+    for number, stop in enumerate(content["stops"], start=1):
+        if not counts[stop["title"]]:
+            notes.append(f"stop {number}: no questions")
+    titles = [stop["title"] for stop in content["stops"]]
+    if len(set(titles)) != len(titles):
+        notes.append("two stops share a title, so their questions cannot be told apart")
+    return notes
 
 
 def generate_journey(
@@ -228,7 +321,7 @@ def load_journey(
     """
     output = recheck_journey(manifest, position, topic, slides_dir)
     data = json.loads(output.path.read_text())
-    content = journey.without_flagged(data["journey"])
+    content = add_slide_images(manifest, journey.without_flagged(data["journey"]), slides_dir)
     if not content["stops"]:
         raise ValueError(f"Topic {position} has no card left to show; nothing loaded.")
     topic_id = courses.find_topic(

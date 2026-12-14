@@ -35,6 +35,9 @@ services:
       # Question Generator (D39). Put the key in .env (git-ignored); empty means no Gemini calls.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       SLIDES_DIR: /slides
+      # Show the professors' slide pages beside learn sessions (D71). Off unless set, so a
+      # deployment shows them only once the course's professor has agreed.
+      SHOW_SLIDES: "true"
     # OrbStack's DNS forwarder failed to resolve generativelanguage.googleapis.com on the dev
     # Mac (2026-11-16) while the host resolved it; public resolvers fix that. Service names
     # such as `db` are still resolved by Docker.

@@ -1,7 +1,7 @@
 import pytest
 
 from app.modules.review import sm2
-from app.modules.review.grading import is_exact_match, normalise
+from app.modules.review.grading import is_exact_match, is_same_list, normalise
 
 
 def _review(schedule: sm2.Schedule, *qualities: int) -> sm2.Schedule:
@@ -58,6 +58,17 @@ def test_not_quite_resets_the_interval_and_keeps_the_ease_factor() -> None:
     assert _review(failed, 4, 4).interval_days == 6
 
 
+@pytest.mark.parametrize(
+    ("repetitions", "interval_days", "level"),
+    [(0, 1, 1), (1, 1, 2), (2, 2, 2), (2, 3, 3), (2, 6, 3), (3, 7, 4), (3, 20, 4), (4, 21, 5), (5, 59, 5), (6, 60, 6)],
+)
+def test_memory_level_comes_from_the_last_result_then_the_interval(
+    repetitions: int, interval_days: int, level: int
+) -> None:
+    schedule = sm2.Schedule(ease_factor=2.5, interval_days=interval_days, repetitions=repetitions)
+    assert sm2.memory_level(schedule) == level
+
+
 def test_quality_outside_2_to_5_is_rejected() -> None:
     with pytest.raises(ValueError):
         sm2.next_schedule(sm2.NEW_ITEM, 1)
@@ -98,3 +109,39 @@ def test_exact_match_keeps_diacritics_and_internal_punctuation(typed: str, targe
 
 def test_normalise_strips_only_trailing_punctuation() -> None:
     assert normalise("  What?  Yes!! ") == "what? yes"
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "Brightness, contrast, hue and saturation.",
+        "hue, saturation, contrast, brightness",
+        "contrast; brightness; saturation & hue",
+    ],
+)
+def test_same_list_in_any_order_is_correct_without_the_grader(typed: str) -> None:
+    target = "Brightness, contrast, saturation, and hue."
+    question = "Which image properties are adjusted during image color manipulation?"
+    assert is_same_list(typed, target, question)
+
+
+@pytest.mark.parametrize(
+    ("typed", "target", "question"),
+    [
+        # a term missing or added
+        ("brightness, contrast, hue", "Brightness, contrast, saturation, and hue.", "Which properties?"),
+        ("brightness, contrast, hue, saturation, blur", "Brightness, contrast, saturation, and hue.", "Which?"),
+        # one term only: not a list
+        ("demand", "Demand", "Which curve?"),
+        # the order is the answer
+        ("execute, decode, fetch", "Fetch, decode, execute", "In what order does the CPU run the steps?"),
+        # long items are phrases for the grader to judge
+        (
+            "it helps generalisation, it reduces overfitting a lot",
+            "It reduces overfitting a lot, it helps generalisation",
+            "Why augment?",
+        ),
+    ],
+)
+def test_lists_that_differ_or_need_judging_go_to_the_grader(typed: str, target: str, question: str) -> None:
+    assert not is_same_list(typed, target, question)

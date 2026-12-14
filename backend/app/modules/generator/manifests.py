@@ -248,4 +248,232 @@ CS301 = CourseManifest(
     ),
 )
 
-MANIFESTS: dict[str, CourseManifest] = {m.course_code: m for m in (CS203, CS311, CS301)}
+# Principles of Economics I (D75). Days 14-15 (the midterm) have no files; Day 22-23 (Chapter 6)
+# was taught last. Chapter 10 has a quiz but no slides, so it is left out until they arrive. A
+# topic's lecture number is its textbook chapter.
+ECON101 = CourseManifest(
+    university_code="FUV",
+    course_code="ECON101",
+    name="Principles of Economics I",
+    folder="ECON101",
+    gemini_approval="D75",
+    topics=(
+        TopicSource(
+            "The Capitalist Revolution",
+            1,
+            (
+                _slides("Day 01 - Intro to Microeconomics.pdf", "Day 1 slides"),
+                _slides("Day 02 - Prosperity, inequality, and planetary limits 1.pdf", "Day 2 slides"),
+                _slides("Day 03 - Prosperity, inequality, and planetary limits 2.pdf", "Day 3 slides"),
+                _slides("Day 03 - Capitalism - Causes and Consequences.pdf", "Day 3 capitalism handout"),
+                _review("Chapter 1 Quiz - Full Answers.pdf", "Chapter 1 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "Technology and Incentives",
+            2,
+            (
+                _slides("Day 04 - Technology and incentives 1.pdf", "Day 4 slides"),
+                _slides("Day 05 - Technology and incentives 2.pdf", "Day 5 slides"),
+                _review("Chapter 2 Quiz - Full Answers.pdf", "Chapter 2 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "Scarcity, Wellbeing and Working Hours",
+            3,
+            (
+                _slides(
+                    "Day 06 - Doing the best you can - Scarcity, wellbeing, and working hours 1.pdf",
+                    "Day 6 slides",
+                ),
+                _slides(
+                    "Day 07 - Doing the best you can - Scarcity, wellbeing, and working hours 2.pdf",
+                    "Day 7 slides",
+                ),
+                _review("Chapter 3 Quiz - Full Answers.pdf", "Chapter 3 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "Strategic Interactions and Social Dilemmas",
+            4,
+            (
+                _slides("Day 09 - Strategic interactions and social dilemmas 1.pdf", "Day 9 slides"),
+                _slides("Day 10 - Strategic interactions and social dilemmas 2.pdf", "Day 10 slides"),
+                _slides("Day 10 - The Climate Change Game.pdf", "Day 10 climate change game"),
+                _review("Chapter 4 Quiz - Full Answers.pdf", "Chapter 4 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "The Rules of the Game: Who Gets What and Why",
+            5,
+            (
+                _slides("Day 11 - The Rules of The Game - Who Gets What and Why 1.pdf", "Day 11 slides"),
+                _slides("Day 12 - The Rules of The Game - Who Gets What and Why 2.pdf", "Day 12 slides"),
+                _slides("Day 13 - The Rules of The Game - Who Gets What and Why 3.pdf", "Day 13 slides"),
+                _review("Chapter 5 Quiz - Full Answers.pdf", "Chapter 5 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "Midterm review",
+            None,
+            (
+                _review("Day 08 - Review (Chapters 1, 2, & 3).pdf", "Day 8 review, Chapters 1–3"),
+                _review("Experiment 2 - Full Answers.pdf", "Experiment 2 answers"),
+            ),
+        ),
+        TopicSource(
+            "The Firm and Its Customers",
+            7,
+            (
+                _slides("Day 16 - The Firm and its Customers 1.pdf", "Day 16 slides"),
+                _slides("Day 17 - The Firm and its Customers 2.pdf", "Day 17 slides"),
+                _slides("Day 18 - The Firm and its Customers 3.pdf", "Day 18 slides"),
+                _review("Day 18 - In-class Exercises.pdf", "Day 18 in-class exercises"),
+                _review("Chapter 7 Quiz - Full Answers.pdf", "Chapter 7 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "Supply and Demand",
+            8,
+            (
+                _slides("Day 19 - Supply and Demand 1.pdf", "Day 19 slides"),
+                _slides("Day 20 - Supply and Demand 2.pdf", "Day 20 slides"),
+                _review("Day 20 - In-class Exercises.pdf", "Day 20 in-class exercises"),
+                _review("Day 21 - Review (Chapters 7 & 8).pdf", "Day 21 review, Chapters 7–8"),
+                _review("Chapter 8 Quiz - Full Answers.pdf", "Chapter 8 quiz answers"),
+            ),
+        ),
+        TopicSource(
+            "The Firm: Owners, Managers and Employees",
+            6,
+            (
+                _slides("Day 22 - The Firm_Owners Managers and Employees 1.pdf", "Day 22 slides"),
+                _slides("Day 23 - The Firm_Owners Managers and Employees 2.pdf", "Day 23 slides"),
+                _review("Chapter 6 Quiz - Full Answers.pdf", "Chapter 6 quiz answers"),
+            ),
+        ),
+    ),
+)
+
+# Data Structures & Algorithms: approved for Gemini (D28) and for Anthropic (D86).
+CS201 = CourseManifest(
+    university_code="FUV",
+    course_code="CS201",
+    name="Data Structures & Algorithms",
+    folder="CS201",
+    gemini_approval="D28",
+    topics=(
+        TopicSource(
+            "Introduction",
+            1,
+            (
+                _slides(
+                    "CS201_Lecture_1_Introduction.pdf",
+                    "Lecture 1 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Object-Oriented Programming in Java",
+            2,
+            (
+                _slides(
+                    "CS201_Lecture_2_Object_oriented_programming_in_Java_part_I.pdf",
+                    "Lecture 2 slides, part I",
+                ),
+                _slides(
+                    "CS201_Lecture_2_Object_oriented_programming_in_Java_part_II.pdf",
+                    "Lecture 2 slides, part II",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Arrays, Sorting and Searching",
+            3,
+            (
+                _slides(
+                    "CS201_Lecture_3_Array_sorting_searching.pdf",
+                    "Lecture 3 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Algorithm Analysis",
+            4,
+            (
+                _slides(
+                    "CS201_Lecture_4_Algorithm_analyses.pdf",
+                    "Lecture 4 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Backtracking",
+            5,
+            (
+                _slides(
+                    "CS201_Lecture_5_Backtracking.pdf",
+                    "Lecture 5 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Stacks, Queues, Sets and Maps",
+            6,
+            (
+                _slides(
+                    "CS201_Lecture_6_Stack_Queue_Set_Map.pdf",
+                    "Lecture 6 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Linked Lists and Iterators",
+            7,
+            (
+                _slides(
+                    "CS201_Lecture_7_Linked_list_and_iterators.pdf",
+                    "Lecture 7 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Trees",
+            8,
+            (
+                _slides(
+                    "CS201_Lecture_8_Trees_part_I.pdf",
+                    "Lecture 8 slides, part I",
+                ),
+                _slides(
+                    "CS201_Lecture_8_Trees_part_II.pdf",
+                    "Lecture 8 slides, part II",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Hash Tables",
+            9,
+            (
+                _slides(
+                    "CS201_Lecture_9_Hash_tables.pdf",
+                    "Lecture 9 slides",
+                ),
+            ),
+        ),
+        TopicSource(
+            "Graphs",
+            10,
+            (
+                _slides(
+                    "CS201_Lecture_10_Graphs.pdf",
+                    "Lecture 10 slides",
+                ),
+            ),
+        ),
+    ),
+)
+
+MANIFESTS: dict[str, CourseManifest] = {
+    m.course_code: m for m in (CS203, CS311, CS301, ECON101, CS201)
+}

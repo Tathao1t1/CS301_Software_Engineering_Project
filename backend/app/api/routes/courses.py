@@ -1,11 +1,19 @@
 import uuid
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import CurrentUser, DbSession
-from app.modules import courses
+from app.api.examples import Example, Meaning
+from app.config import settings
+from app.modules import courses, review
+
+# Rendered pages live in this folder of each course's slides (D71); nothing else is served.
+PAGES_DIR_NAME = ".pages"
 
 router = APIRouter(tags=["courses"])
 
@@ -29,16 +37,144 @@ class Course(BaseModel):
     university_code: str
     course_code: str
     name: str
+    kind: courses.CourseKind
     topics: list[CourseTopic]
+    # The language this learner reads the questions in, and the languages on offer (D77).
+    language: courses.Language
+    languages: list[courses.Language]
 
 
 @router.get("/courses")
 def list_courses(session: DbSession, user: CurrentUser) -> list[Course]:
-    """Courses and their topics, for choosing where a new item goes (D56).
-
-    Every seeded course for now; only the learner's own courses once join course exists.
-    """
+    """The courses the learner has joined, with their topics (D74): for the Courses screen and
+    for choosing where a new item goes (D56)."""
     return [Course.model_validate(course) for course in courses.list_courses(session, user.id)]
+
+
+class JoinRequest(BaseModel):
+    university_code: str = Field(min_length=1, max_length=20)
+    # Self-declared and never returned or shown (D20, D43).
+    student_id: str = Field(min_length=1, max_length=courses.MAX_STUDENT_ID_CHARS)
+    course_code: str = Field(min_length=1, max_length=20)
+
+
+class Joined(BaseModel):
+    course: Course
+    already_joined: bool
+
+
+def _joined(session: DbSession, user: CurrentUser, result: courses.JoinedCourse) -> Joined:
+    course = next(c for c in courses.list_courses(session, user.id) if c.id == result.course_id)
+    return Joined(course=Course.model_validate(course), already_joined=result.already_joined)
+
+
+@router.post("/courses/join")
+def join_course(body: JoinRequest, session: DbSession, user: CurrentUser) -> Joined:
+    """Join a university course with its university code, the student ID and the course code
+    (UC2, D24). Joining a course again returns it unchanged."""
+    try:
+        result = courses.join_course(
+            session,
+            user.id,
+            university_code=body.university_code,
+            course_code=body.course_code,
+            student_id=body.student_id,
+        )
+    except courses.InvalidStudentId:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter your student ID.") from None
+    except courses.UnknownUniversity as error:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"University code “{error}” is unknown. Check it, for example FUV.",
+        ) from None
+    except courses.UnknownCourse as error:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"Course code “{error}” is unknown at {body.university_code.strip().upper()}.",
+        ) from None
+    session.commit()
+    return _joined(session, user, result)
+
+
+class PublicCourse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    course_code: str
+    name: str
+    part_count: int
+    word_count: int
+    joined: bool
+    languages: list[courses.Language]
+
+
+class Library(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    university_courses: int
+    course_questions: int
+    word_lists: int
+    words: int
+
+
+@router.get("/library")
+def library(session: DbSession) -> Library:
+    """What anyone can study, for the sign-in page: catalogue counts only, so no sign-in needed (D81)."""
+    return Library.model_validate(courses.library_summary(session))
+
+
+@router.get("/courses/public")
+def public_courses(session: DbSession, user: CurrentUser) -> list[PublicCourse]:
+    """Public word lists anyone can join without codes (D20, D68)."""
+    return [PublicCourse.model_validate(c) for c in courses.public_courses(session, user.id)]
+
+
+class PublicJoinRequest(BaseModel):
+    # The language to read the questions in (D77); joining again keeps the one chosen before.
+    language: courses.Language = "en"
+
+
+@router.post("/courses/{course_id}/join")
+def join_public_course(
+    course_id: uuid.UUID,
+    session: DbSession,
+    user: CurrentUser,
+    body: PublicJoinRequest | None = None,
+) -> Joined:
+    """Join a public word list. University courses are joined with their codes instead."""
+    language = body.language if body else "en"
+    try:
+        result = courses.join_public_course(session, user.id, course_id, language=language)
+    except courses.CourseNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No public course with this ID.") from None
+    except courses.LanguageNotAvailable:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "This course has no questions in that language."
+        ) from None
+    session.commit()
+    return _joined(session, user, result)
+
+
+class LanguageChoice(BaseModel):
+    language: courses.Language
+
+
+@router.put("/courses/{course_id}/language")
+def set_course_language(
+    course_id: uuid.UUID, body: LanguageChoice, session: DbSession, user: CurrentUser
+) -> Course:
+    """Read a joined course's questions in English or Vietnamese (D77). Progress is kept."""
+    try:
+        courses.set_course_language(session, user.id, course_id, body.language)
+    except courses.CourseNotJoined:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You have not joined this course.") from None
+    except courses.LanguageNotAvailable:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "This course has no questions in that language."
+        ) from None
+    session.commit()
+    course = next(c for c in courses.list_courses(session, user.id) if c.id == course_id)
+    return Course.model_validate(course)
 
 
 class TopicStarted(BaseModel):
@@ -63,10 +199,13 @@ class StudyItem(BaseModel):
     format: courses.ItemFormat
     question: str
     answer: str
+    answer_note: str | None
     source_document: str | None
     source_slide: int | None
     source_quote: str | None
     is_own: bool
+    example: Example | None = None
+    meaning: Meaning | None = None
 
 
 class TopicStudy(BaseModel):
@@ -100,6 +239,8 @@ def study_topic(topic_id: uuid.UUID, session: DbSession, user: CurrentUser) -> T
 class JourneyStop(BaseModel):
     question: str
     title: str
+    # Why the question matters (D66); empty in journeys loaded before it existed.
+    hook: str = ""
     cards: list[dict[str, Any]]
 
 
@@ -152,3 +293,97 @@ def save_journey_progress(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "That stop is not in this journey."
         ) from None
     session.commit()
+
+
+class LearnItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    format: courses.ItemFormat
+    question: str
+    answer: str
+    answer_note: str | None
+    source_document: str | None
+    source_slide: int | None
+    source_quote: str | None
+    gap: dict[str, Any] | None
+    key_terms: list[str]
+    choices: list[str]
+    # {"url", "boxes", "terms"} when slides are shown (D71, D85); boxes are fractions of the page.
+    slide: dict[str, Any] | None
+    is_own: bool
+    example: Example | None = None
+    meaning: Meaning | None = None
+
+
+class LearnStop(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    question: str | None
+    hook: str | None
+    cards: list[dict[str, Any]]
+    item_count: int
+    # Only the learner's new items: the ones still to learn (D70).
+    items: list[LearnItem]
+
+
+class LearnPlan(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    topic_id: uuid.UUID
+    topic_name: str
+    course_code: str
+    course_kind: courses.CourseKind
+    stops: list[LearnStop]
+
+
+SLIDE_URL = "/api/slides/"
+
+
+def _shown_slide(slide: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A rendered slide as the app fetches it, or nothing when slides are not shown (D71)."""
+    if not slide or not settings.show_slides:
+        return None
+    return {
+        "url": SLIDE_URL + quote(slide["image"]),
+        "boxes": slide.get("boxes", []),
+        # The key terms inside the quote (D85), marked more strongly than the sentence.
+        "terms": slide.get("terms", []),
+    }
+
+
+@router.get("/topics/{topic_id}/learn")
+def learn_topic(topic_id: uuid.UUID, session: DbSession, user: CurrentUser) -> LearnPlan:
+    """The topic's learn stops with the learner's new items and what each step needs (D70)."""
+    try:
+        plan = courses.learn_plan(session, user.id, topic_id, review.new_item_ids(session, user.id))
+    except courses.TopicNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Topic not found.") from None
+    result = LearnPlan.model_validate(plan)
+    for stop in result.stops:
+        for item in stop.items:
+            item.slide = _shown_slide(item.slide)
+        stop.cards = [
+            {**card, "cite": {**card["cite"], "slide": _shown_slide(card["cite"])}}
+            if card.get("cite") and card["cite"].get("image")
+            else card
+            for card in stop.cards
+        ]
+    return result
+
+
+@router.get("/slides/{path:path}", response_class=FileResponse)
+def slide_image(path: str, user: CurrentUser) -> FileResponse:
+    """A rendered slide page (D71), for signed-in learners while slides are shown."""
+    root = Path(settings.slides_dir).resolve()
+    target = (root / path).resolve()
+    if (
+        not settings.show_slides
+        or not target.is_relative_to(root)
+        or PAGES_DIR_NAME not in target.relative_to(root).parts
+        or target.suffix != ".jpg"
+        or not target.is_file()
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Slide not found.")
+    return FileResponse(target, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

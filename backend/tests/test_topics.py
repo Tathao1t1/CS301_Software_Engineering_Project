@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.modules import courses
 from app.modules.courses.seed import seed_courses
+from tests.joining import join_all, join_all_as
 
 TOPIC = "Project Planning"
 
@@ -46,6 +47,7 @@ def _load_slides(session: Session, count: int = 2) -> uuid.UUID:
 
 
 def _listed_topic(client: TestClient, topic_id: uuid.UUID) -> dict:
+    join_all(client)
     for course in client.get("/api/courses").json():
         for topic in course["topics"]:
             if topic["id"] == str(topic_id):
@@ -91,12 +93,14 @@ def test_starting_keeps_personal_items_and_other_learners_apart(
     client: TestClient, session: Session
 ) -> None:
     topic_id = _load_slides(session)
+    join_all(client)
     mine = client.post(
         "/api/items", json={"question": "My own?", "answer": "Yes", "topic_id": str(topic_id)}
     ).json()
     other = session.scalar(
         text("INSERT INTO users (firebase_uid) VALUES ('someone-else') RETURNING id")
     )
+    join_all_as(session, other)
 
     assert client.post(f"/api/topics/{topic_id}/start").json() == {"added": 2}
 
@@ -150,6 +154,7 @@ def test_study_adds_my_own_questions_after_the_slides_and_never_someone_elses(
     client: TestClient, session: Session
 ) -> None:
     topic_id = _load_slides(session, count=1)
+    join_all(client)
     mine = client.post(
         "/api/items",
         json={
@@ -163,6 +168,7 @@ def test_study_adds_my_own_questions_after_the_slides_and_never_someone_elses(
     other = session.scalar(
         text("INSERT INTO users (firebase_uid) VALUES ('someone-else') RETURNING id")
     )
+    join_all_as(session, other)
     courses.add_personal_item(
         session, other, topic_id=topic_id, format="vocabulary",
         question="Their question?", answer="Their answer",
@@ -176,8 +182,8 @@ def test_study_adds_my_own_questions_after_the_slides_and_never_someone_elses(
     ]
     # No review state in a study item (D4).
     assert set(items[0]) == {
-        "id", "format", "question", "answer",
-        "source_document", "source_slide", "source_quote", "is_own",
+        "id", "format", "question", "answer", "answer_note",
+        "source_document", "source_slide", "source_quote", "is_own", "example", "meaning",
     }
 
 

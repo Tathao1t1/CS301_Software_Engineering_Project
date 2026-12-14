@@ -67,6 +67,14 @@ class Candidate:
     question: str
     answer: str
     format: str
+    # Learning aids (D70), written with the item or added later; checked by `aid_problem`.
+    gap: dict | None = None
+    key_terms: tuple[str, ...] = ()
+    # The model that wrote this item when it is not the file's model (e.g. Claude, D72).
+    model: str | None = None
+    # The title of the journey stop that teaches this item (D73); checked against the journey
+    # by `jobs.recheck_topic`.
+    stop: str | None = None
 
 
 class ItemGenerator(Protocol):
@@ -130,7 +138,42 @@ def rejection_reason(candidate: Candidate, request: TopicRequest) -> str | None:
         return "empty question or answer"
     if len(candidate.question) > MAX_QUESTION_CHARS or len(candidate.answer) > MAX_ANSWER_CHARS:
         return "question or answer too long for a short-answer item (D15)"
-    return quote_problem(request, candidate.document, candidate.page, candidate.quote)
+    return quote_problem(request, candidate.document, candidate.page, candidate.quote) or aid_problem(
+        candidate
+    )
+
+
+MAX_GAP_CHARS = 200
+MAX_GAP_ANSWER_WORDS = 4
+GAP_MARK = "___"
+
+
+def aid_problem(candidate: Candidate) -> str | None:
+    """Why an item's learning aids (D70) cannot be used, or None. Both are optional.
+
+    The gap sentence has one blank; its answer is a few words taken from the item's answer or
+    quote, so a correct gap never teaches something the slide does not say. The two wrong
+    options differ from it and from each other. Key terms are phrases of the answer.
+    """
+    gap = candidate.gap
+    if gap is not None:
+        text, answer, wrong = gap.get("text", ""), gap.get("answer", ""), gap.get("wrong", [])
+        if text.count(GAP_MARK) != 1 or len(text) > MAX_GAP_CHARS:
+            return f"gap: the sentence needs exactly one {GAP_MARK} and at most {MAX_GAP_CHARS} characters"
+        if not answer.strip() or len(answer.split()) > MAX_GAP_ANSWER_WORDS:
+            return f"gap: the answer must be 1 to {MAX_GAP_ANSWER_WORDS} words"
+        source = normalise(candidate.answer) + " " + normalise(candidate.quote)
+        if normalise(answer) not in source:
+            return "gap: the answer must come from the item's answer or quote"
+        options = [normalise(answer), *(normalise(w) for w in wrong)]
+        if len(wrong) != 2 or not all(options) or len(set(options)) != 3:
+            return "gap: needs two different wrong options, neither equal to the answer"
+    for term in candidate.key_terms:
+        if not term.strip() or normalise(term) not in normalise(candidate.answer):
+            return f"key term {term!r} is not in the answer"
+    if len(candidate.key_terms) > 4:
+        return "at most 4 key terms"
+    return None
 
 
 def quote_problem(request: TopicRequest, document: int, page_number: int, quote: str) -> str | None:
@@ -214,6 +257,14 @@ def check(candidates: list[Candidate], request: TopicRequest) -> TopicResult:
             "page": candidate.page,
             "quote": candidate.quote.strip(),
         }
+        if candidate.gap is not None:
+            record["gap"] = candidate.gap
+        if candidate.key_terms:
+            record["key_terms"] = list(candidate.key_terms)
+        if candidate.model:
+            record["model"] = candidate.model
+        if candidate.stop:
+            record["stop"] = candidate.stop
         reason = rejection_reason(candidate, request)
         if reason is None and normalise(candidate.question) in questions:
             reason = "repeats an earlier question"

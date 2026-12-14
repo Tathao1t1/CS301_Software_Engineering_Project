@@ -3,15 +3,12 @@
     docker compose exec backend python -m app.modules.courses.seed
 """
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.courses.models import Course, Topic
-from app.modules.courses.service import GENERAL_REVIEW
+from app.modules.courses.service import ensure_course
 
-# CS203, CS311 and CS301 topics follow the lectures in the course materials (D53, D57). Topic names
-# must match the Question Generator's manifests, which look topics up by name.
-# PLACEHOLDER: Data Structures & Algorithms still has a stand-in code and topics (D36).
+# Topics follow the lectures in the course materials (D53, D57, D75, D86). Topic names must match the Question Generator's manifests, which look topics up by
+# name.
 COURSES: list[dict] = [
     {
         "university_code": "FUV",
@@ -57,13 +54,35 @@ COURSES: list[dict] = [
     },
     {
         "university_code": "FUV",
+        "course_code": "ECON101",
+        "name": "Principles of Economics I",
+        "topics": [
+            "The Capitalist Revolution",
+            "Technology and Incentives",
+            "Scarcity, Wellbeing and Working Hours",
+            "Strategic Interactions and Social Dilemmas",
+            "The Rules of the Game: Who Gets What and Why",
+            "Midterm review",
+            "The Firm and Its Customers",
+            "Supply and Demand",
+            "The Firm: Owners, Managers and Employees",
+        ],
+    },
+    {
+        "university_code": "FUV",
         "course_code": "CS201",
         "name": "Data Structures & Algorithms",
         "topics": [
-            "PLACEHOLDER Complexity analysis",
-            "PLACEHOLDER Linear structures",
-            "PLACEHOLDER Trees and heaps",
-            "PLACEHOLDER Graphs",
+            "Introduction",
+            "Object-Oriented Programming in Java",
+            "Arrays, Sorting and Searching",
+            "Algorithm Analysis",
+            "Backtracking",
+            "Stacks, Queues, Sets and Maps",
+            "Linked Lists and Iterators",
+            "Trees",
+            "Hash Tables",
+            "Graphs",
         ],
     },
 ]
@@ -72,34 +91,13 @@ COURSES: list[dict] = [
 def seed_courses(session: Session, courses: list[dict] = COURSES) -> None:
     """Insert missing courses and topics; update names and topic order of existing ones."""
     for spec in courses:
-        course = session.scalar(
-            select(Course).where(
-                Course.university_code == spec["university_code"],
-                Course.course_code == spec["course_code"],
-            )
+        ensure_course(
+            session,
+            university_code=spec["university_code"],
+            course_code=spec["course_code"],
+            name=spec["name"],
+            topics=spec["topics"],
         )
-        if course is None:
-            course = Course(
-                university_code=spec["university_code"],
-                course_code=spec["course_code"],
-                name=spec["name"],
-            )
-            session.add(course)
-            session.flush()
-        course.name = spec["name"]
-
-        existing = {
-            topic.name: topic
-            for topic in session.scalars(select(Topic).where(Topic.course_id == course.id))
-        }
-        # Every course ends with General Review, for questions that fit no lecture topic (D56).
-        for position, name in enumerate([*spec["topics"], GENERAL_REVIEW], start=1):
-            topic = existing.get(name)
-            if topic is None:
-                session.add(Topic(course_id=course.id, name=name, position=position))
-            else:
-                topic.position = position
-    session.flush()
 
 
 if __name__ == "__main__":

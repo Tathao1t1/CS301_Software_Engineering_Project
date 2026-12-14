@@ -44,8 +44,11 @@ class ReviewLog(Base):
     # 'exact_match' / 'grader' / 'self_marked' / 'peeked' (D58) / 'skipped' (D59)
     verdict_source: Mapped[str] = mapped_column(Text)
     grader_reason: Mapped[str | None] = mapped_column(Text)
-    # The model that gave the verdict when verdict_source is 'grader' (D61).
+    # The model that gave the verdict when Gemini decided: source 'grader', or 'peeked' (D61, D67).
     grader_model: Mapped[str | None] = mapped_column(Text)
+    # Why the grader could not be reached on a self-marked attempt (quota, timeout, server
+    # error), for the developer; never shown to learners.
+    grader_error: Mapped[str | None] = mapped_column(Text)
     # The learner pressed "I was right" on a Not quite verdict.
     overridden: Mapped[bool] = mapped_column(server_default=text("false"))
     # The learner looked at the answer before recalling it (D58).

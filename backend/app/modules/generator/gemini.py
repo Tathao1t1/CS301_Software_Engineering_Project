@@ -43,7 +43,13 @@ Rules:
    tolerance. A formula may appear in a question, but the answer must not be a formula,
    equation or derivation.
 6. Each question must make sense on its own, without the slides: never refer to "the
-   slide", "the figure", "the diagram above" or "this lecture".
+   slide", "the figure", "the diagram above" or "this lecture", nor to a name that only
+   the slide explains ("point F", "Case 3"). State the numbers and the situation it needs.
+   Ask one thing, in one or two short sentences of plain words.
+   The question must not contain its answer: do not offer options to choose from ("the mean
+   or the median?"), and do not ask "what is trained on the target data?" when the answer
+   is "a layer trained on the target data". There must be one clear answer, which a student
+   who knows the topic can tell from the question alone.
 7. For worksheet, quiz and exam questions, turn each one into a short-answer item and take
    the answer from the answer key when one is given (quote the answer key page). Rewrite
    multiple-choice questions as open questions.

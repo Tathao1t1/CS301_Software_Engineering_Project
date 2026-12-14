@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     gemini_grading_model: str = "gemini-3.5-flash-lite"
     # Course materials, kept out of git (D28); see docker-compose.yml.
     slides_dir: str = "/slides"
+    # Serve rendered slide pages to learners (D71). Off by default: whole slides reach learners
+    # only where the professor has agreed; quotes and slide numbers show either way.
+    show_slides: bool = False
 
     @model_validator(mode="after")
     def _real_sign_in_in_production(self) -> Self:

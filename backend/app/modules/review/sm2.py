@@ -47,3 +47,19 @@ def next_schedule(current: Schedule, quality: int) -> Schedule:
     else:
         interval_days = int(current.interval_days * ease_factor + 0.5)
     return Schedule(ease_factor=ease_factor, interval_days=interval_days, repetitions=repetitions)
+
+
+# Memory levels (D76): a display label for how well an item is held, like Mastered (D44);
+# never used for scheduling. Level 1 = the last review was Not quite; then by interval:
+# 2 = 1–2 days, 3 = 3–6, 4 = 7–20, 5 = 21–59 (Mastered, D44), 6 = 60 days or more.
+MEMORY_LEVEL_MIN_INTERVALS = ((6, 60), (5, 21), (4, 7), (3, 3))
+
+
+def memory_level(schedule: Schedule) -> int:
+    """The memory level (1–6) of an item that has had at least one outcome."""
+    if schedule.repetitions == 0:
+        return 1
+    for level, min_interval in MEMORY_LEVEL_MIN_INTERVALS:
+        if schedule.interval_days >= min_interval:
+            return level
+    return 2

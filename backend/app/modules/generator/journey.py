@@ -7,11 +7,16 @@ cards, followed by key takeaways and, when the lecture has formulas, a cheat she
     from_model    -> turn the model's output into the stored format (documents named by file)
     check         -> flag every card that breaks a rule; flagged cards are never loaded
 
-Grounded cards (concept, formula, compare, think), takeaways and cheat-sheet formulas must
-quote their page like items do (D9). Analogy and example cards may go beyond the slides; they
-are labelled as such in the app and checked by a person during review.
+Grounded cards (concept, formula, compare, think, steps), takeaways and cheat-sheet formulas
+must quote their page like items do (D9). Analogy, example, table and diagram cards may go
+beyond the slides; they are labelled as such in the app and checked by a person during review.
+Diagrams are Mermaid source that the app draws; the model never returns HTML (D66).
+
+Journeys may also be written outside this module (by hand or by another model) straight in the
+stored format; `check` and `journey-load` treat them the same way.
 """
 
+import re
 import time
 from typing import Any, Literal, Protocol
 
@@ -27,8 +32,10 @@ from app.modules.generator.pipeline import (
     quote_problem,
 )
 
-CardKind = Literal["concept", "formula", "example", "think", "compare", "analogy"]
-GROUNDED_KINDS = {"concept", "formula", "compare", "think"}
+CardKind = Literal[
+    "concept", "formula", "example", "think", "compare", "analogy", "steps", "table", "diagram"
+]
+GROUNDED_KINDS = {"concept", "formula", "compare", "think", "steps"}
 
 # The fields each kind shows, and which of them must be filled in.
 CARD_FIELDS: dict[str, tuple[str, ...]] = {
@@ -38,6 +45,9 @@ CARD_FIELDS: dict[str, tuple[str, ...]] = {
     "think": ("prompt", "answer"),
     "compare": ("left_title", "left_points", "right_title", "right_points"),
     "analogy": ("heading", "text"),
+    "steps": ("heading", "steps"),
+    "table": ("heading", "columns", "rows", "caption"),
+    "diagram": ("heading", "mermaid", "caption"),
 }
 REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "concept": ("heading", "text"),
@@ -46,10 +56,21 @@ REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "think": ("prompt", "answer"),
     "compare": ("left_title", "left_points", "right_title", "right_points"),
     "analogy": ("text",),
+    "steps": ("heading", "steps"),
+    "table": ("columns", "rows"),
+    "diagram": ("mermaid", "caption"),
 }
 # Journeys are meant to be read quickly: no card text runs on.
 MAX_TEXT_CHARS = 400
 MAX_POINTS = 5
+MAX_TABLE_COLUMNS = 5
+MAX_TABLE_ROWS = 8
+MAX_MERMAID_CHARS = 1500
+# A pacing note only (D73): a stop reads a few cards, then asks its questions.
+MAX_STOP_CARDS = 4
+# Diagram types the app draws. Interactivity (click) and init directives are refused.
+MERMAID_TYPES = ("flowchart", "graph", "stateDiagram-v2", "stateDiagram", "sequenceDiagram")
+MERMAID_REFUSED = re.compile(r"^\s*(click\s|%%\{)|<\s*script", re.IGNORECASE | re.MULTILINE)
 
 INSTRUCTIONS = """\
 You turn one lecture into a short learning journey for university students revising for an
@@ -69,11 +90,15 @@ Structure:
   lecture ("question", e.g. "What number is the agent trying to maximize?") and has a short
   "title" (e.g. "The goal: return and discount"). Together the questions should read like
   the whole lecture in a handful of questions.
+- Each stop has a "hook": one or two sentences saying why the question matters, as a problem,
+  a contrast with something the student already knows, or a puzzle. Never a definition.
 - Each stop has 3 to 6 "cards", building the idea one step at a time. Vary the kinds: a stop
   that is all concept and formula cards reads like the slides again. Across the journey use
   2 to 4 "example" cards (work through the numbers, preferably an example from the
-  documents), 1 or 2 "analogy" cards, and a "compare" card wherever two ideas are easily
-  confused. End most stops with a "think" card.
+  documents), 1 or 2 "analogy" cards, a "compare" card wherever two ideas are easily
+  confused, a "steps" card for each algorithm or procedure, and 1 to 3 "diagram" cards where
+  a picture of a loop, a flow or a structure helps. End most stops with a "think" card.
+  Never put three concept cards in a row.
 - "takeaways": 4 to 8 one-sentence key takeaways of the whole lecture.
 - "cheat_sheet": the lecture's important formulas, each with a short "name". Leave it empty
   when the lecture has no formulas.
@@ -93,6 +118,13 @@ Card kinds and their fields (leave the other fields empty):
   from the review material when they fit.
 - "compare": two related ideas side by side: "left_title", "left_points", "right_title",
   "right_points".
+- "steps": a procedure or algorithm from the documents: "heading", "steps" (one short line
+  per step, in order).
+- "table": a small grid such as a Q-table or a truth table: "heading", "columns" (2 to 5
+  headers), "rows" (at most 8, each with one cell per column), optional "caption".
+- "diagram": a Mermaid diagram the app draws: "mermaid" (a "flowchart LR", "flowchart TD",
+  "stateDiagram-v2" or "sequenceDiagram", at most about 12 nodes, short labels in double
+  quotes, no styling, no click handlers) and "caption" (one sentence saying what to notice).
 - "analogy": an everyday comparison that makes a hard idea click ("heading", "text"), e.g.
   "a state value is how good a restaurant is overall; an action value is how good one dish
   there is".
@@ -111,6 +143,16 @@ Grounding:
    the slides open.
 4. Be concise and talk to the student: short plain sentences, no filler, no repetition
    between cards. Write "points" as short full statements, not noun phrases.
+
+Style (what makes a journey easy to follow):
+- Headings state the idea ("Later rewards count less"), not a label ("Discounted Return").
+- Explain every term in plain words the first time it appears, before it is used in a
+  formula. Write for a student who missed the lecture.
+- Pick one or two running examples from the documents and come back to them in later stops.
+- Follow every formula with numbers plugged into it (an "example" card).
+- At most about 20 words per sentence; talk to "you"; avoid stacked nouns and jargon such as
+  "optimizes agent decisions through environmental interaction".
+- A "think" card asks about understanding (why, what if, what changes), not trivia.
 """
 
 
@@ -135,6 +177,10 @@ class _Card(BaseModel):
     left_points: list[str] = []
     right_title: str = ""
     right_points: list[str] = []
+    columns: list[str] = []
+    rows: list[list[str]] = []
+    mermaid: str = ""
+    caption: str = ""
     document: int = 0
     page: int = 0
     quote: str = ""
@@ -143,6 +189,7 @@ class _Card(BaseModel):
 class _Stop(BaseModel):
     question: str
     title: str
+    hook: str = ""
     cards: list[_Card]
 
 
@@ -256,7 +303,14 @@ def from_model(raw: dict[str, Any], request: TopicRequest) -> dict[str, Any]:
             stored.update({field: _clean(data[field]) for field in CARD_FIELDS[card.kind]})
             stored["cite"] = _cite(request, card.document, card.page, card.quote)
             cards.append(stored)
-        stops.append({"question": stop.question.strip(), "title": stop.title.strip(), "cards": cards})
+        stops.append(
+            {
+                "question": stop.question.strip(),
+                "title": stop.title.strip(),
+                "hook": stop.hook.strip(),
+                "cards": cards,
+            }
+        )
     return {
         "title": journey.title.strip(),
         "overview": journey.overview.strip(),
@@ -304,9 +358,36 @@ def _too_long(values: list[Any]) -> bool:
         if isinstance(value, list):
             if any(isinstance(v, str) and len(v) > MAX_TEXT_CHARS for v in value):
                 return True
-            if any(isinstance(v, dict) and _too_long(list(v.values())) for v in value):
+            if any(isinstance(v, (dict, list)) and _too_long(_values(v)) for v in value):
                 return True
     return False
+
+
+def _values(value: dict | list) -> list[Any]:
+    return list(value.values()) if isinstance(value, dict) else value
+
+
+def _table_problem(card: dict) -> str | None:
+    columns, rows = card.get("columns") or [], card.get("rows") or []
+    if not 2 <= len(columns) <= MAX_TABLE_COLUMNS:
+        return f"a table needs 2 to {MAX_TABLE_COLUMNS} columns"
+    if len(rows) > MAX_TABLE_ROWS:
+        return f"a table has at most {MAX_TABLE_ROWS} rows"
+    if any(not isinstance(row, list) or len(row) != len(columns) for row in rows):
+        return "every table row needs one cell per column"
+    return None
+
+
+def _diagram_problem(card: dict) -> str | None:
+    source = card.get("mermaid") or ""
+    first = source.strip().split(maxsplit=1)[0] if source.strip() else ""
+    if first not in MERMAID_TYPES:
+        return f"diagram must start with one of: {', '.join(MERMAID_TYPES)}"
+    if len(source) > MAX_MERMAID_CHARS:
+        return f"diagram longer than {MAX_MERMAID_CHARS} characters"
+    if MERMAID_REFUSED.search(source):
+        return "diagram uses click handlers, init directives or HTML"
+    return None
 
 
 def card_problem(card: dict, request: TopicRequest) -> str | None:
@@ -317,8 +398,12 @@ def card_problem(card: dict, request: TopicRequest) -> str | None:
     missing = [field for field in REQUIRED_FIELDS[kind] if not card.get(field)]
     if missing:
         return f"missing {', '.join(missing)}"
-    if _too_long([card.get(field) for field in CARD_FIELDS[kind]]):
+    text_fields = [field for field in CARD_FIELDS[kind] if field != "mermaid"]
+    if _too_long([card.get(field) for field in text_fields]):
         return f"text longer than {MAX_TEXT_CHARS} characters"
+    shape = _table_problem(card) if kind == "table" else _diagram_problem(card) if kind == "diagram" else None
+    if shape:
+        return shape
     for field in ("points", "left_points", "right_points", "steps"):
         if field in CARD_FIELDS[kind] and len(card.get(field) or []) > MAX_POINTS + 3:
             return f"too many {field}"
@@ -349,6 +434,27 @@ def check(journey: dict[str, Any], request: TopicRequest) -> int:
         problem = "missing name or latex" if not (formula.get("name") and formula.get("latex")) else None
         mark(formula, problem or _check_cite(formula, request, required=True))
     return flagged
+
+
+def pacing_notes(journey: dict[str, Any]) -> list[str]:
+    """Advice for the reviewer about how the journey reads. Unlike `check`, nothing is
+    flagged: a stop can break one of these rules for a good reason."""
+    notes = []
+    for number, stop in enumerate(journey["stops"], start=1):
+        kinds = [card.get("kind") for card in stop["cards"] if "problem" not in card]
+        if len(kinds) > MAX_STOP_CARDS:
+            notes.append(f"stop {number}: {len(kinds)} cards; about 3 keeps a stop to five minutes")
+        if not stop.get("hook"):
+            notes.append(f"stop {number}: no hook saying why the question matters")
+        if any(kinds[i : i + 3] == ["concept"] * 3 for i in range(len(kinds))):
+            notes.append(f"stop {number}: three concept cards in a row")
+        if "think" not in kinds:
+            notes.append(f"stop {number}: no think card")
+        for i, kind in enumerate(kinds):
+            if kind == "formula" and "example" not in kinds[i + 1 :]:
+                notes.append(f"stop {number}: a formula with no worked example after it")
+                break
+    return notes
 
 
 def without_flagged(journey: dict[str, Any]) -> dict[str, Any]:
