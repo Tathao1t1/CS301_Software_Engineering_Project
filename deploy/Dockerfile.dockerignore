@@ -1,0 +1,16 @@
+# What `gcloud builds submit` uploads: only what deploy/Dockerfile copies. Everything else
+# stays on this machine, above all slides/ (course material, D28) and .env (secrets).
+/*
+!/backend/
+!/deploy/
+!/frontend/
+/frontend/*
+!/frontend/dist/
+/backend/tests/
+/backend/scripts/
+**/*.code-workspace
+**/__pycache__/
+**/.venv/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.DS_Store

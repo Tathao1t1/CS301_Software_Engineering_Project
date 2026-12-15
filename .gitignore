@@ -65,3 +65,6 @@ seed_data/raw/
 
 # Homework submission copies (see CLAUDE.md, Documents)
 CS301-SE-HW3/
+
+# Course content exported for Cloud SQL (deploy/export_content.sh)
+deploy/content.sql

@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # Serve rendered slide pages to learners (D71). Off by default: whole slides reach learners
     # only where the professor has agreed; quotes and slide numbers show either way.
     show_slides: bool = False
+    # Deployment only: the built frontend (frontend/dist), served at / next to /api so one
+    # Cloud Run service serves the whole app (deploy/Dockerfile sets it). Unset locally, where
+    # Vite serves the frontend.
+    static_dir: str | None = None
 
     @model_validator(mode="after")
     def _real_sign_in_in_production(self) -> Self:

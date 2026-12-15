@@ -1,0 +1,10 @@
+# Cloud Build: build deploy/Dockerfile from the repository root and push it to Artifact Registry.
+#   gcloud builds submit --config deploy/cloudbuild.yaml
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "deploy/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _IMAGE: asia-southeast1-docker.pkg.dev/${PROJECT_ID}/snowlearning/app
+options:
+  dynamicSubstitutions: true
