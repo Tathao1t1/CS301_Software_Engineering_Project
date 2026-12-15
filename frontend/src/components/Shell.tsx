@@ -65,28 +65,108 @@ function NotificationBell({ notices, onAction }: { notices: Notice[]; onAction: 
   )
 }
 
-/** The signed-in account, shown only to its owner: Google photo or initial, name and email. */
-function Account({ name, email, photo }: { name: string | null; email: string | null; photo: string | null }) {
+/** Google photo or initial of the signed-in account. */
+function Avatar({ label, photo, className }: { label: string; photo: string | null; className: string }) {
+  return photo ? (
+    <img src={photo} alt="" referrerPolicy="no-referrer" className={`${className} rounded-full object-cover shrink-0`} />
+  ) : (
+    <span className={`${className} rounded-full bg-[var(--sl-accent-soft)] text-[var(--sl-accent-ink)] font-semibold flex items-center justify-center shrink-0`}>
+      {label.charAt(0).toUpperCase()}
+    </span>
+  )
+}
+
+/** The rail's Account item: the learner's photo; opens their name, email and Sign out, shown only to them. */
+function RailAccount({ name, email, photo, onSignOut }: { name: string | null; email: string | null; photo: string | null; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   const label = name || email || 'You'
+  useDismiss(open, box, useCallback(() => setOpen(false), []))
+
   return (
-    <div className="flex items-center gap-2.5 min-w-0">
-      {photo ? (
-        <img src={photo} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full object-cover shrink-0" />
-      ) : (
-        <span className="w-9 h-9 rounded-full bg-[var(--sl-accent-soft)] text-[var(--sl-accent-ink)] font-semibold text-sm flex items-center justify-center shrink-0">
-          {label.charAt(0).toUpperCase()}
+    <div ref={box} className="relative w-full">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label="Account"
+        className="w-full flex flex-col items-center gap-1.5 py-3 text-[var(--sl-rail-text)] hover:bg-[var(--sl-rail-hover)] transition-colors"
+      >
+        <span className="rounded-full ring-2 ring-[var(--sl-rail-text)] ring-offset-2 ring-offset-[var(--sl-rail-bg)]">
+          <Avatar label={label} photo={photo} className="w-10 h-10 text-base" />
         </span>
+        <span className="text-[13px] leading-tight">Account</span>
+      </button>
+      {/* Fixed, not absolute: the rail scrolls on short screens, which would clip the panel. */}
+      {open && (
+        <div className="fixed left-[6.25rem] top-20 w-72 z-40 rounded-2xl border border-[var(--sl-border)] bg-[var(--sl-surface)] shadow-[var(--sl-shadow)] p-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <Avatar label={label} photo={photo} className="w-11 h-11 text-base" />
+            <div className="min-w-0 leading-tight">
+              <p className="text-sm font-semibold text-[var(--sl-ink)] truncate">{label}</p>
+              {name && email && <p className="text-xs text-[var(--sl-ink-muted)] truncate">{email}</p>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="mt-4 w-full min-h-[44px] rounded-xl border border-[var(--sl-border)] flex items-center justify-center gap-2 text-sm font-medium text-[var(--sl-ink)] hover:bg-[var(--sl-surface-subtle)]"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign out
+          </button>
+        </div>
       )}
-      <span className="hidden sm:block min-w-0 leading-tight">
-        <span className="block text-sm font-medium text-[var(--sl-ink)] truncate max-w-[12rem]">{label}</span>
-        {name && email && <span className="block text-xs text-[var(--sl-ink-muted)] truncate max-w-[12rem]">{email}</span>}
-      </span>
     </div>
   )
 }
 
-/** A narrow icon rail on desktop with a top bar (date, notifications, account); a compact header and a
- *  bottom bar on phones. */
+/** One rail entry: a gold icon over a white label; the current page is a white tile. */
+function RailButton({
+  label,
+  icon: Icon,
+  badge,
+  current,
+  pressed,
+  ariaLabel,
+  onClick,
+}: {
+  label: string
+  icon: ComponentType<{ className?: string }>
+  badge?: number
+  current?: boolean
+  pressed?: boolean
+  ariaLabel?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={current ? 'page' : undefined}
+      aria-pressed={pressed}
+      aria-label={ariaLabel}
+      className={`w-full flex flex-col items-center gap-1 py-3 transition-colors ${
+        current
+          ? 'bg-[var(--sl-rail-active-bg)] text-[var(--sl-rail-active-ink)]'
+          : 'text-[var(--sl-rail-text)] hover:bg-[var(--sl-rail-hover)]'
+      }`}
+    >
+      <span className="relative">
+        <Icon className={`w-7 h-7 ${current ? '' : 'text-[var(--sl-rail-icon)]'}`} />
+        {badge !== undefined && (
+          <span className="absolute -top-2 -right-3 min-w-[22px] h-[22px] px-1 rounded-full bg-[var(--sl-rail-badge-bg)] text-[var(--sl-rail-badge-ink)] text-[11px] font-bold leading-[22px] text-center tabular-nums shadow-sm">
+            {badge}
+          </span>
+        )}
+      </span>
+      <span className="text-[13px] leading-tight text-center px-1">{label}</span>
+    </button>
+  )
+}
+
+/** A navy side rail on desktop (logo, account, pages, sound and theme) with a top bar (date, timer,
+ *  notifications); a compact header and a bottom bar on phones. */
 export function Shell({
   route,
   dueCount,
@@ -133,47 +213,34 @@ export function Shell({
   const soundOn = useSoundEnabled()
   const SoundIcon = soundOn ? Volume2 : VolumeX
   const soundLabel = soundOn ? 'Turn sounds off' : 'Turn sounds on'
-  const railButton =
-    'relative w-11 h-11 rounded-xl flex items-center justify-center transition-colors text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)] hover:bg-[var(--sl-surface-subtle)]'
-
   return (
     <div className="min-h-dvh bg-[var(--sl-canvas)] text-[var(--sl-ink)] flex flex-col lg:flex-row">
-      <aside className="hidden lg:flex lg:w-[5.25rem] lg:shrink-0 lg:flex-col lg:items-center lg:justify-between border-r border-[var(--sl-border)] bg-[var(--sl-surface)] py-6 sticky top-0 h-dvh">
-        <div className="flex flex-col items-center gap-9">
-          <button type="button" onClick={() => onNavigate('home')} aria-label="SnowLearning home">
-            <Logo showWordmark={false} />
-          </button>
-          <nav aria-label="Main navigation" className="flex flex-col items-center gap-3">
-            {navItems.map(({ id, label, icon: Icon, badge }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate(id)}
-                aria-current={route === id ? 'page' : undefined}
-                aria-label={badge ? `${label}, ${badge} due` : label}
-                title={label}
-                className={`${railButton} ${route === id ? '!text-[var(--sl-accent-ink)] bg-[var(--sl-accent-soft)]' : ''}`}
-              >
-                <Icon className="w-5 h-5" />
-                {badge !== undefined && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--sl-accent)] text-[10px] font-bold leading-[18px] text-[var(--sl-accent-fg)] tabular-nums">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
-        <div className="flex flex-col items-center gap-2">
-          <button type="button" onClick={() => setSoundEnabled(!soundOn)} className={railButton} aria-label={soundLabel} title={soundLabel} aria-pressed={soundOn}>
-            <SoundIcon className="w-5 h-5" />
-          </button>
-          <button type="button" onClick={onToggleTheme} className={railButton} aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
-            <ThemeIcon className="w-5 h-5" />
-          </button>
-          <button type="button" onClick={onSignOut} className={railButton} aria-label="Sign out" title="Sign out">
-            <LogOut className="w-5 h-5" />
-          </button>
+      <aside className="hidden lg:flex lg:w-[5.75rem] lg:shrink-0 lg:flex-col bg-[var(--sl-rail-bg)] sticky top-0 z-30 h-dvh overflow-y-auto">
+        <button type="button" onClick={() => onNavigate('home')} aria-label="SnowLearning home" className="flex justify-center py-5">
+          <Logo showWordmark={false} />
+        </button>
+        <RailAccount name={accountName} email={accountEmail} photo={accountPhoto} onSignOut={onSignOut} />
+        <nav aria-label="Main navigation" className="mt-1 flex flex-col">
+          {navItems.map(({ id, label, icon, badge }) => (
+            <RailButton
+              key={id}
+              label={label}
+              icon={icon}
+              badge={badge}
+              current={route === id}
+              ariaLabel={badge ? `${label}, ${badge} due` : undefined}
+              onClick={() => onNavigate(id)}
+            />
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col pb-2">
+          <RailButton label={soundOn ? 'Sounds' : 'Muted'} icon={SoundIcon} pressed={soundOn} ariaLabel={soundLabel} onClick={() => setSoundEnabled(!soundOn)} />
+          <RailButton
+            label={theme === 'dark' ? 'Light' : 'Dark'}
+            icon={ThemeIcon}
+            ariaLabel={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            onClick={onToggleTheme}
+          />
         </div>
       </aside>
 
@@ -224,7 +291,6 @@ export function Shell({
             <div className="flex items-center gap-4">
               {timer}
               <NotificationBell notices={notices} onAction={onNoticeAction} />
-              <Account name={accountName} email={accountEmail} photo={accountPhoto} />
             </div>
           </div>
           {children}
