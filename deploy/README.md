@@ -35,6 +35,7 @@ domains).
 | `deploy/cloudbuild.yaml` | Cloud Build: build that Dockerfile and push it to Artifact Registry |
 | `.gcloudignore` (repository root) | What `gcloud builds submit` uploads: never `slides/` or `.env` |
 | `deploy/vm-startup.sh` | The VM's start-up script, run at every boot: starts the `app` and `caddy` containers |
+| `deploy/push_slides.sh` | Copies the rendered slide pages (`slides/*/.pages/`, page images only, never the PDFs) to the VM's `/var/lib/snowlearning/slides`, mounted read-only into the app at `/slides` |
 | `deploy/export_content.sh` | Writes `deploy/content.sql` (git-ignored): courses, topics, slide items, journeys; no learner data |
 
 Private files on the developer's Mac, never in git: `~/.config/snowlearning/`
@@ -77,7 +78,18 @@ gcloud compute instances add-metadata snowlearning-vm --zone=asia-southeast1-b \
   --metadata-from-file=sl-env=$HOME/.config/snowlearning/app.env
 ```
 
-and restart the containers as above. Editors of the project can read the VM's metadata,
+and restart the containers as above. Changing `deploy/vm-startup.sh` needs the same step with
+`--metadata-from-file=startup-script=deploy/vm-startup.sh`.
+
+### Slides (D71, D91)
+
+The professors agreed (2026-12-18), so `app.env` sets `SHOW_SLIDES=true` and learn sessions and
+the Study page show the cited slide for every course. The page images are not in the image:
+after adding a lecture file, run the generator's `pages` command for the course (every page,
+so learners can step through it, D92), then `sh deploy/push_slides.sh` (about 145 MB, no
+restart needed). Without the files a slide shows "Slide could not be loaded".
+
+Editors of the project can read the VM's metadata,
 so they can see these settings; that is the cost of not having Secret Manager here.
 
 ## Looking at it
@@ -117,7 +129,6 @@ Leaving out the VM's IP in the first or last command takes the site offline.
 
 ## Not yet done
 
-- Slides beside learning stay off (`SHOW_SLIDES` unset) until each professor agrees (D71).
 - `/api/docs` is public. It shows the API's shape, never data.
 - No budget alert: the billing account belongs to the professor.
 - After any reboot the start-up script brings the site back by itself (tested).

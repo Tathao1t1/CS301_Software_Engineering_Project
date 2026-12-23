@@ -4,7 +4,9 @@ production guard. Tokens are signed here with a throwaway RSA key; nothing calls
 import base64
 import json
 import time
+import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -12,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from google.auth import crypt, jwt
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.api.auth import (
@@ -23,8 +25,9 @@ from app.api.auth import (
     InvalidToken,
     get_token_verifier,
 )
-from app.api.users import User
+from app.api.users import User, get_or_create_user
 from app.config import Settings, settings
+from app.infra.db import engine
 from app.main import app
 from app.modules.courses.seed import seed_courses
 from tests.joining import join
@@ -211,11 +214,52 @@ def test_first_request_creates_the_user(signed_in: TestClient, session: Session)
     assert user.email == "alice@example.com"
 
 
-def test_parallel_first_requests_share_one_user(signed_in: TestClient, session: Session) -> None:
+def test_later_requests_reuse_the_same_user(signed_in: TestClient, session: Session) -> None:
     signed_in.get("/api/items", headers=ALICE)
     signed_in.get("/api/reviews/due", headers=ALICE)
     users = session.scalars(select(User).where(User.firebase_uid == "uid-alice")).all()
     assert len(users) == 1
+
+
+def _wait_until_blocked(pid: int, timeout: float = 5) -> None:
+    """Return once the database connection `pid` is waiting for another transaction's lock."""
+    deadline = time.monotonic() + timeout
+    with engine.connect() as connection:
+        while time.monotonic() < deadline:
+            if connection.scalar(text("SELECT cardinality(pg_blocking_pids(:pid))"), {"pid": pid}):
+                return
+            time.sleep(0.01)
+    raise AssertionError("the second sign-in never overlapped the first")
+
+
+def test_parallel_first_sign_ins_share_one_user() -> None:
+    # Two real connections, because one shared session cannot race. These rows are committed,
+    # so they use their own UID and are deleted at the end.
+    uid = f"uid-parallel-{uuid.uuid4()}"
+    try:
+        with (
+            ThreadPoolExecutor(1) as pool,
+            Session(engine) as first,
+            Session(engine) as second,
+        ):
+            second_pid = second.scalar(text("SELECT pg_backend_pid()"))
+            first_id = get_or_create_user(first, uid, None).id
+
+            def sign_in_again() -> uuid.UUID:
+                user_id = get_or_create_user(second, uid, None).id
+                second.commit()
+                return user_id
+
+            other = pool.submit(sign_in_again)
+            try:
+                _wait_until_blocked(second_pid)
+            finally:
+                first.commit()  # always release the lock, or the thread would never end
+            assert other.result(timeout=5) == first_id
+    finally:
+        with Session(engine) as cleanup:
+            cleanup.execute(delete(User).where(User.firebase_uid == uid))
+            cleanup.commit()
 
 
 def test_bad_token_is_refused_even_with_the_stub(signed_in: TestClient) -> None:

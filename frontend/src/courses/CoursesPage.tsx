@@ -9,6 +9,8 @@ import type { Course, Language, NextStep } from '../lib/courses'
 import { courseTones, languageLabel } from '../lib/courses'
 import { LanguagePicker } from './LanguagePicker'
 import { JoinCourse } from './JoinCourse'
+import { CourseMenu } from './CourseMenu'
+import { LeaveCourseDialog } from './LeaveCourseDialog'
 import { StudyPage } from './StudyPage'
 
 type DueItem = components['schemas']['DueItem']
@@ -31,6 +33,7 @@ export function CoursesPage({
   onLearn,
   onJoined,
   onLanguageChanged,
+  onLeft,
   openJoin = false,
   initialCourseId,
 }: {
@@ -43,6 +46,8 @@ export function CoursesPage({
   onJoined: (course: Course, alreadyJoined: boolean) => void
   /** After the learner reads a word list in another language (D77); the message is for a toast. */
   onLanguageChanged: (message: string) => void
+  /** After the learner leaves a course (D90). */
+  onLeft: (course: Course) => void
   openJoin?: boolean
   /** The course to show first, e.g. the card tapped on the dashboard. */
   initialCourseId?: string | null
@@ -53,6 +58,9 @@ export function CoursesPage({
   const [starting, setStarting] = useState<string | null>(null)
   const [studyingId, setStudyingId] = useState<string | null>(null)
   const [switching, setSwitching] = useState(false)
+  // The course whose Leave course dialog is open, from its card's or its page's ⋯ menu (D90).
+  const [leavingId, setLeavingId] = useState<string | null>(null)
+  const leavingCourse = courses.find((c) => c.id === leavingId)
   const course = courses.find((c) => c.id === courseId)
   const lectureTopics = course?.topics.filter((topic) => !topic.is_general_review) ?? []
   const wordList = course?.kind === 'word_list'
@@ -91,6 +99,18 @@ export function CoursesPage({
     setStarting(null)
   }
 
+  const leaveDialog = leavingCourse && (
+    <LeaveCourseDialog
+      course={leavingCourse}
+      onCancel={() => setLeavingId(null)}
+      onLeft={() => {
+        setLeavingId(null)
+        if (courseId === leavingCourse.id) setCourseId(null)
+        onLeft(leavingCourse)
+      }}
+    />
+  )
+
   if (joining || courses.length === 0) {
     return (
       <JoinCourse
@@ -119,14 +139,18 @@ export function CoursesPage({
 
   if (!course) {
     return (
-      <CourseGrid
-        courses={courses}
-        due={due}
-        onOpen={setCourseId}
-        onReview={onReview}
-        onLearn={onLearn}
-        onJoin={() => setJoining(true)}
-      />
+      <>
+        <CourseGrid
+          courses={courses}
+          due={due}
+          onOpen={setCourseId}
+          onReview={onReview}
+          onLearn={onLearn}
+          onJoin={() => setJoining(true)}
+          onLeave={setLeavingId}
+        />
+        {leaveDialog}
+      </>
     )
   }
 
@@ -152,7 +176,7 @@ export function CoursesPage({
           <section className={`${card} p-6 sm:p-7`}>
             <div className="flex items-start gap-4">
             <CourseGlyph code={course.course_code} wordList={wordList} tone={courseTones(courses).get(course.id) ?? 'blue'} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
             <p className="text-xs font-mono text-[var(--sl-ink-muted)]">
               {wordList ? 'Word list' : course.university_code} · {course.course_code}
             </p>
@@ -165,6 +189,7 @@ export function CoursesPage({
                 : 'Slide-cited revision set'}
             </p>
             </div>
+            <CourseMenu courseCode={course.course_code} onLeave={() => setLeavingId(course.id)} className="-mr-2 -mt-2 shrink-0" />
             </div>
             {course.languages.length > 1 && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -180,6 +205,7 @@ export function CoursesPage({
               </div>
             )}
           </section>
+          {leaveDialog}
 
           <section className="space-y-4">
             <h3 className="font-display text-lg font-semibold text-[var(--sl-ink)]">{wordList ? 'Parts' : 'Lecture topics'}</h3>
@@ -276,6 +302,7 @@ function CourseGrid({
   onReview,
   onLearn,
   onJoin,
+  onLeave,
 }: {
   courses: Course[]
   due: DueItem[]
@@ -283,6 +310,7 @@ function CourseGrid({
   onReview: () => void
   onLearn: (topicId: string) => void
   onJoin: () => void
+  onLeave: (courseId: string) => void
 }) {
   const tones = courseTones(courses)
   const ordered = [...courses.filter((c) => c.kind !== 'word_list'), ...courses.filter((c) => c.kind === 'word_list')]
@@ -302,6 +330,7 @@ function CourseGrid({
             onOpen={() => onOpen(course.id)}
             onReview={onReview}
             onLearn={onLearn}
+            onLeave={() => onLeave(course.id)}
           />
         ))}
         <li>
@@ -331,6 +360,7 @@ function CourseCard({
   onOpen,
   onReview,
   onLearn,
+  onLeave,
 }: {
   course: Course
   tone: Tone
@@ -338,6 +368,7 @@ function CourseCard({
   onOpen: () => void
   onReview: () => void
   onLearn: (topicId: string) => void
+  onLeave: () => void
 }) {
   const wordList = course.kind === 'word_list'
   const topicIds = new Set(course.topics.map((t) => t.id))
@@ -399,6 +430,7 @@ function CourseCard({
             )}
           </button>
         ))}
+        <CourseMenu courseCode={course.course_code} onLeave={onLeave} className="ml-auto" />
       </div>
     </li>
   )

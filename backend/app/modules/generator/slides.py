@@ -30,6 +30,21 @@ def page_image(slides_dir: Path, folder: str, file: str, page: int) -> str:
     return relative.as_posix()
 
 
+def render_document(slides_dir: Path, folder: str, file: str) -> int:
+    """Render every page of one document, so the app can step through the whole lecture beside
+    a card (D92), not only the cited pages; pages already rendered are kept. Returns the count."""
+    pdf = slides_dir / folder / file
+    pages = slides_dir / folder / PAGES_DIR_NAME / Path(file).stem
+    pages.mkdir(parents=True, exist_ok=True)
+    with pymupdf.open(pdf) as document:
+        for number, sheet in enumerate(document, start=1):
+            target = pages / f"{number}.jpg"
+            if not target.exists() or target.stat().st_mtime < pdf.stat().st_mtime:
+                pixmap = sheet.get_pixmap(dpi=IMAGE_DPI)
+                target.write_bytes(pixmap.tobytes("jpeg", jpg_quality=JPEG_QUALITY))
+        return len(document)
+
+
 def _pieces(quote: str) -> list[str]:
     """The quote, then its lines and sentences, for when a slide breaks it differently."""
     pieces = [quote]

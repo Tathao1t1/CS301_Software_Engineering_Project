@@ -103,8 +103,14 @@ def shown_meaning(item: RevisionItem, language: str) -> Meaning | None:
     )
 
 
-def course_language(session: Session, user_id: uuid.UUID, course_id: uuid.UUID) -> str:
+def active_member(session: Session, user_id: uuid.UUID, course_id: uuid.UUID) -> CourseMember | None:
+    """The learner's membership of the course, or None if they never joined or left it (D90)."""
     member = session.get(CourseMember, (user_id, course_id))
+    return member if member is not None and member.left_at is None else None
+
+
+def course_language(session: Session, user_id: uuid.UUID, course_id: uuid.UUID) -> str:
+    member = active_member(session, user_id, course_id)
     return member.language if member is not None else "en"
 
 
@@ -125,7 +131,7 @@ def set_course_language(
     """Read a joined course's questions in another language (D77). Schedules are untouched,
     because the cards and their answers stay the same. Raises CourseNotJoined or
     LanguageNotAvailable."""
-    member = session.get(CourseMember, (user_id, course_id))
+    member = active_member(session, user_id, course_id)
     if member is None:
         raise CourseNotJoined
     if language not in languages_by_course(session).get(course_id, ["en"]):
@@ -185,7 +191,7 @@ def list_courses(session: Session, user_id: uuid.UUID) -> list[CourseSummary]:
         select(Course, Topic, CourseMember.language)
         .join(Topic, Topic.course_id == Course.id)
         .join(CourseMember, CourseMember.course_id == Course.id)
-        .where(CourseMember.user_id == user_id)
+        .where(CourseMember.user_id == user_id, CourseMember.left_at.is_(None))
         .order_by(Course.course_code, Topic.position)
     ).all()
     summaries: dict[uuid.UUID, CourseSummary] = {}
@@ -367,7 +373,9 @@ def _to_set_item(item: RevisionItem, link: LearnerItem, language: str | None = "
 
 
 def _set_rows(user_id: uuid.UUID):
-    """The learner's set entries with each item's course language (D77)."""
+    """The learner's set entries with each item's course language (D77), leaving out courses
+    they left (D90). Items in a course never joined are still listed: starting a topic does not
+    need membership (D74)."""
     return (
         select(RevisionItem, LearnerItem, CourseMember.language)
         .join(LearnerItem, LearnerItem.item_id == RevisionItem.id)
@@ -376,7 +384,7 @@ def _set_rows(user_id: uuid.UUID):
             CourseMember,
             (CourseMember.course_id == Topic.course_id) & (CourseMember.user_id == user_id),
         )
-        .where(LearnerItem.user_id == user_id)
+        .where(LearnerItem.user_id == user_id, CourseMember.left_at.is_(None))
     )
 
 
@@ -402,7 +410,7 @@ def add_personal_item(
     (UC4, D56). The item stays private to its author. Raises TopicNotFound, also when the
     topic's course is not one the learner has joined (D74)."""
     topic = session.get(Topic, topic_id)
-    if topic is None or session.get(CourseMember, (user_id, topic.course_id)) is None:
+    if topic is None or active_member(session, user_id, topic.course_id) is None:
         raise TopicNotFound
     item = RevisionItem(
         format=format, question=question, answer=answer, author_id=user_id, topic_id=topic_id
@@ -664,7 +672,7 @@ def add_word_items(session: Session, topic_id: uuid.UUID, items: list[WordItem])
 
 def has_joined(session: Session, user_id: uuid.UUID, course_id: uuid.UUID) -> bool:
     """Whether the learner has joined the course (D74)."""
-    return session.get(CourseMember, (user_id, course_id)) is not None
+    return active_member(session, user_id, course_id) is not None
 
 
 @dataclass(frozen=True)

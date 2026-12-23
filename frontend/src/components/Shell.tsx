@@ -121,7 +121,7 @@ function RailAccount({ name, email, photo, onSignOut }: { name: string | null; e
   )
 }
 
-/** One rail entry: a gold icon over a white label; the current page is a white tile. */
+/** One rail entry: an icon over its label; the current page is a white tile. */
 function RailButton({
   label,
   icon: Icon,
@@ -165,7 +165,7 @@ function RailButton({
   )
 }
 
-/** A navy side rail on desktop (logo, account, pages, sound and theme) with a top bar (date, timer,
+/** A light blue side rail on desktop (logo, account, pages, sound and theme) with a top bar (date, timer,
  *  notifications); a compact header and a bottom bar on phones. */
 export function Shell({
   route,
@@ -215,7 +215,7 @@ export function Shell({
   const soundLabel = soundOn ? 'Turn sounds off' : 'Turn sounds on'
   return (
     <div className="min-h-dvh bg-[var(--sl-canvas)] text-[var(--sl-ink)] flex flex-col lg:flex-row">
-      <aside className="hidden lg:flex lg:w-[5.75rem] lg:shrink-0 lg:flex-col bg-[var(--sl-rail-bg)] sticky top-0 z-30 h-dvh overflow-y-auto">
+      <aside className="hidden lg:flex lg:w-[5.75rem] lg:shrink-0 lg:flex-col bg-[var(--sl-rail-bg)] border-r border-[var(--sl-border)] sticky top-0 z-30 h-dvh overflow-y-auto">
         <button type="button" onClick={() => onNavigate('home')} aria-label="SnowLearning home" className="flex justify-center py-5">
           <Logo showWordmark={false} />
         </button>

@@ -1,0 +1,57 @@
+# The throwaway stack behind the system tests (frontend/e2e, `npm run test:e2e`). It is its own
+# Compose project with its own ports, an in-memory database and fake Google accounts, so it never
+# touches the development data, the real Firebase project or Gemini. The tests start and remove it.
+name: revision-e2e
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: e2e
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the server that runs only while the database is initialised has no TCP port.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U e2e -d e2e"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://e2e:e2e@db:5432/e2e
+      APP_ENV: test
+      FIREBASE_PROJECT_ID: demo-snowlearning
+      # Only a flag that tokens are unsigned; the backend never calls the emulator (D62).
+      FIREBASE_AUTH_EMULATOR_HOST: auth-emulator:9099
+      PYTHONPATH: /app
+      PYTHONDONTWRITEBYTECODE: "1"
+      # No GEMINI_API_KEY: answers that are not an exact match are self-marked (D31).
+    ports:
+      - "127.0.0.1:8100:8000"
+    volumes:
+      - ./backend:/app:ro
+    command: sh -c "alembic upgrade head && python scripts/e2e_seed.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  auth-emulator:
+    build: ./firebase
+    environment:
+      FIREBASE_PROJECT_ID: demo-snowlearning
+    ports:
+      - "127.0.0.1:9199:9099"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9099/"]
+      interval: 1s
+      timeout: 3s
+      retries: 60

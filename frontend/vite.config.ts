@@ -8,7 +8,8 @@ export default defineConfig({
     // The backend serves everything under /api (see backend/app/main.py), so the
     // browser only ever talks to one origin, as it will behind Firebase Hosting.
     proxy: {
-      '/api': 'http://localhost:8000',
+      // The system tests point it at their own backend (playwright.config.ts).
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
     },
   },
 })

@@ -10,6 +10,7 @@ never leaves this module (D43).
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,7 +18,9 @@ from sqlalchemy.orm import Session
 from app.modules.courses.models import Course, CourseMember, RevisionItem, Topic
 from app.modules.courses.service import (
     GENERAL_REVIEW,
+    CourseNotJoined,
     LanguageNotAvailable,
+    active_member,
     languages_by_course,
 )
 
@@ -74,6 +77,13 @@ def _join(
     language: str = "en",
 ) -> bool:
     member = session.get(CourseMember, (user_id, course_id))
+    if member is not None and member.left_at is not None:
+        # Joining a course again after leaving it (D90): the set and schedules were kept.
+        member.left_at = None
+        member.student_id = student_id
+        member.language = language
+        session.flush()
+        return False
     if member is not None:
         if member.student_id is None and student_id:
             member.student_id = student_id
@@ -128,9 +138,25 @@ def join_public_course(
     return JoinedCourse(course_id, _join(session, user_id, course_id, None, language))
 
 
+def leave_course(session: Session, user_id: uuid.UUID, course_id: uuid.UUID) -> None:
+    """Leave a joined course (D90). The membership is marked left and its student ID cleared; the learner's
+    set, schedules, started topics and written items stay, hidden while the course is not
+    joined, and come back if they join again. Raises CourseNotJoined."""
+    member = active_member(session, user_id, course_id)
+    if member is None:
+        raise CourseNotJoined
+    member.left_at = datetime.now(UTC)
+    member.student_id = None
+    session.flush()
+
+
 def public_courses(session: Session, user_id: uuid.UUID) -> list[PublicCourse]:
     """The public word lists anyone can join, with their size and whether this learner has."""
-    joined = set(session.scalars(select(CourseMember.course_id).where(CourseMember.user_id == user_id)))
+    joined = set(
+        session.scalars(
+            select(CourseMember.course_id).where(CourseMember.user_id == user_id, CourseMember.left_at.is_(None))
+        )
+    )
     parts = dict(
         session.execute(
             select(Topic.course_id, func.count())

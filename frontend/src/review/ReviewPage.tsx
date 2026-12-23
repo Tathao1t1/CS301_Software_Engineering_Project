@@ -10,13 +10,19 @@ import { btnPrimary, btnSecondary, card } from '../components/ui'
 import { placeLabel, placesByTopic } from '../lib/courses'
 import type { Course, Place } from '../lib/courses'
 import { celebrate } from '../lib/confetti'
-import { formatDue } from '../lib/dates'
+import { formatDue, todayVN } from '../lib/dates'
 import { playComplete, playCorrect } from '../lib/sound'
 import { speakAuto } from '../lib/speech'
 import { keyFeedback } from '../lib/typing'
+import { Grove, TendedGrove } from './Grove'
+import { ReviewPlan } from './ReviewPlan'
+import { LandingTree, Tree } from './Tree'
+import { seasonOf, treeVariant } from './treeKind'
 
 type DueItem = components['schemas']['DueItem']
 type Item = components['schemas']['Item']
+type Upcoming = components['schemas']['UpcomingReviews']
+type LevelCount = components['schemas']['MemoryLevelCount']
 type GradedAttempt = components['schemas']['GradedAttempt']
 type Result = components['schemas']['OutcomeSubmission']['result']
 type Rating = Exclude<Result, 'not_quite'>
@@ -40,9 +46,12 @@ type Peek = 'none' | 'showing' | 'hidden'
 
 const RATINGS: { result: Rating; label: string; key: string }[] = [
   { result: 'hard', label: 'Hard', key: '1' },
+  // Enter also means Good (see the shortcuts in ReviewPage).
   { result: 'good', label: 'Good', key: '2' },
   { result: 'easy', label: 'Easy', key: '3' },
 ]
+
+const ENTER_GRACE_MS = 400
 
 type Group = { id: string; title: string; subtitle: string; items: DueItem[] }
 
@@ -70,6 +79,8 @@ function groupDue(due: DueItem[], places: Map<string, Place>): Group[] {
  *  `sessionLimit` reviews; its summary then offers the next stop of new cards. */
 export function ReviewPage({
   due: allDue,
+  upcoming,
+  levels,
   items,
   courses,
   onChanged,
@@ -80,6 +91,10 @@ export function ReviewPage({
   onProgress,
 }: {
   due: DueItem[]
+  /** Reviewed cards per future day and topic, for the plan shown when no session runs. */
+  upcoming: Upcoming[]
+  /** Reviewed cards per topic and memory level: the grove's tree sizes. */
+  levels: LevelCount[]
   items: Item[]
   courses: Course[]
   onChanged: () => void
@@ -142,10 +157,19 @@ export function ReviewPage({
     return () => clearInterval(timer)
   }, [phase])
 
-  // Shortcuts: 1 / 2 / 3 rate; Enter continues; R = I was right; W = I was wrong.
+  // When the verdict appeared: Enter rates Good only after ENTER_GRACE_MS, so the Enter that sent
+  // the answer, pressed twice or held, cannot rate the card before the learner has read it.
+  const shownAt = useRef(0)
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [phase, index])
+
+  // Shortcuts: 1 / 2 / 3 rate and Enter means Good (the usual rating; Easy stays a deliberate 3);
+  // elsewhere Enter continues; R = I was right; W = I was wrong.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return
+      if (event.repeat) return
       const key = event.key.toLowerCase()
       if (phase === 'question' && peek === 'showing') {
         if (key === 'enter') setPeek('hidden')
@@ -156,6 +180,9 @@ export function ReviewPage({
       } else if (phase === 'correct' || phase === 'rate-override') {
         const rating = RATINGS.find((r) => r.key === key)
         if (rating) record(rating.result)
+        else if (key === 'enter') {
+          if (performance.now() - shownAt.current >= ENTER_GRACE_MS) record('good')
+        } else return
       } else if (phase === 'not-quite') {
         if (key === 'enter') record('not_quite')
         else if (key === 'r' && !fixedNotQuite) setPhase('rate-override')
@@ -253,73 +280,19 @@ export function ReviewPage({
     setPhase('question')
   }
 
-  if (phase === 'due-list' && due.length === 0) {
-    return (
-      <div className="max-w-lg mx-auto py-8">
-        <div className={`${card} p-6 sm:p-8 text-center space-y-4`}>
-          <div className="w-12 h-12 rounded-2xl bg-[var(--sl-correct-bg)] text-[var(--sl-correct-ink)] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">
-            Nothing due today
-          </h1>
-          <p className="text-sm sm:text-base text-[var(--sl-ink-secondary)] leading-relaxed">
-            Everything you have studied is scheduled for a later day. Taking a break helps memory consolidate.
-          </p>
-          <div className="pt-2">
-            <button type="button" onClick={onExitHome} className={btnSecondary}>
-              Back to Home
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   if (phase === 'due-list') {
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <p className="text-sm text-[var(--sl-ink-muted)]">
-              Today’s queue · Vietnam time
-            </p>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--sl-ink)]">
-              <span className="tabular-nums">{due.length}</span>{' '}
-              {due.length === 1 ? 'question due' : 'questions due'}
-            </h1>
-          </div>
-          <button type="button" onClick={() => start(due)} className={`${btnPrimary} min-h-[48px] shrink-0`}>
-            Review all due ({due.length})
-          </button>
-        </div>
-
-        <div className={`${card} divide-y divide-[var(--sl-border)]`}>
-          {groups.map((group) => (
-            <button
-              key={group.id}
-              type="button"
-              onClick={() => start(group.items)}
-              className="w-full text-left px-5 py-4 min-h-[64px] hover:bg-[var(--sl-surface-subtle)] transition-colors flex items-center justify-between gap-4 first:rounded-t-2xl last:rounded-b-2xl"
-            >
-              <div className="min-w-0">
-                <p className="text-xs text-[var(--sl-ink-muted)]">{group.subtitle}</p>
-                <p className="mt-0.5 font-medium text-base text-[var(--sl-ink)] truncate">{group.title}</p>
-              </div>
-              <div className="shrink-0 flex items-center gap-3">
-                <span className="text-sm font-medium text-[var(--sl-ink-secondary)] tabular-nums">
-                  {group.items.length} due
-                </span>
-                <span className="text-sm font-medium text-[var(--sl-accent-ink)]">Start</span>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <p className="text-xs text-[var(--sl-ink-muted)]">
-          Oldest due questions come first. You can leave at any point; everything you finish is saved.
-        </p>
-      </div>
+      <ReviewPlan
+        due={allDue}
+        upcoming={upcoming}
+        courses={courses}
+        newCount={newCount}
+        onReviewAll={() => start(due)}
+        onLearnNew={onLearnNew}
+        onExitHome={onExitHome}
+        todayGroups={<Grove groups={groups} levels={levels} onStart={start} />}
+        caughtUpScene={<TendedGrove levels={levels} courses={courses} />}
+      />
     )
   }
 
@@ -329,6 +302,17 @@ export function ReviewPage({
     return (
       <div className="max-w-lg mx-auto py-6">
         <div className={`${card} p-6 sm:p-8 space-y-6`}>
+          {/* The grove's tree: rooted again once every card was answered, still hovering if the
+              learner left early. */}
+          <div className={`grove-${seasonOf(todayVN())} relative h-28 -mx-6 sm:-mx-8 -mt-6 sm:-mt-8 rounded-t-2xl overflow-hidden bg-gradient-to-b from-[var(--sl-grove-sky)] to-[var(--sl-surface)]`}>
+            <div className="absolute inset-x-0 bottom-0 h-6 rounded-t-[50%] bg-[var(--sl-grove-ground)]" />
+            <span
+              className={`absolute left-1/2 -ml-8 w-16 bottom-4 transition-transform duration-700 ${finished ? '' : 'sl-sway'}`}
+              style={{ transform: `translateY(-${finished ? 0 : 22}px)` }}
+            >
+              <Tree season={seasonOf(todayVN())} variant={treeVariant(queue[0]?.topic_id ?? '')} roots={!finished} className="w-full h-auto" />
+            </span>
+          </div>
           <div className="space-y-2">
             <p className="text-sm font-medium text-[var(--sl-correct-ink)] flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" />
@@ -391,8 +375,9 @@ export function ReviewPage({
             <ArrowLeft className="w-4 h-4" />
             <span>Leave</span>
           </button>
-          <span className="text-sm font-medium text-[var(--sl-ink-secondary)] tabular-nums">
+          <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--sl-ink-secondary)] tabular-nums">
             {index + 1} of {queue.length}
+            <LandingTree progress={done.length / Math.max(1, queue.length)} season={seasonOf(todayVN())} variant={treeVariant(queue[0]?.topic_id ?? '')} />
           </span>
         </div>
         <div
@@ -561,7 +546,9 @@ export function ReviewPage({
                     className="min-h-[54px] px-3 py-2.5 rounded-xl border border-[var(--sl-border)] bg-[var(--sl-surface)] hover:bg-[var(--sl-surface-subtle)] hover:border-[var(--sl-accent)] disabled:opacity-45 text-center transition-colors flex flex-col items-center justify-center gap-0.5"
                   >
                     <span className="text-sm font-semibold text-[var(--sl-ink)]">{label}</span>
-                    <span className="hidden sm:inline text-[11px] font-mono text-[var(--sl-ink-muted)]">{key}</span>
+                    <span className="hidden sm:inline text-[11px] font-mono text-[var(--sl-ink-muted)]">
+                      {result === 'good' ? `${key} · Enter` : key}
+                    </span>
                   </button>
                 ))}
               </div>

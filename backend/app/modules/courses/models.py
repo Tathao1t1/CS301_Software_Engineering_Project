@@ -88,7 +88,7 @@ class LearnerItem(Base):
 
 
 class CourseMember(Base):
-    """A course the learner has joined (D24, D74): its topics appear on their Courses screen
+    """A course the learner has joined (D24, D74), or left when `left_at` is set (D90): its topics appear on their Courses screen
     and in the item picker. The student ID is stored only to count pilot participants and is
     never returned by the API (D43); public word lists are joined without one."""
 
@@ -102,6 +102,9 @@ class CourseMember(Base):
     # The language this learner reads the course's questions in: "en" or "vi" (D77).
     language: Mapped[str] = mapped_column(Text, server_default=text("'en'"))
     joined_at: Mapped[datetime] = mapped_column(server_default=_now)
+    # Set when the learner leaves (D90): the course is hidden and its student ID cleared, but
+    # their set and schedules stay; joining again clears it.
+    left_at: Mapped[datetime | None] = mapped_column()
 
 
 class LearnerTopic(Base):

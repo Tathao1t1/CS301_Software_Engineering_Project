@@ -17,7 +17,7 @@ import { keyFeedback } from '../lib/typing'
 import { speakAuto } from '../lib/speech'
 import { AFTER_READING, AFTER_WORD, AutoAdvance, AutoContinue } from './AutoContinue'
 import { SlidePanel } from './SlidePanel'
-import { preloadSlides } from './slides'
+import { preloadSlides, slideLabel } from './slides'
 import type { Slide, SlideMode } from './slides'
 
 type DueItem = components['schemas']['DueItem']
@@ -30,7 +30,6 @@ type Result = 'good' | 'hard' | 'not_quite'
 /** One card's first schedule, shown with the others in the summary (D69). */
 export type Outcome = { item: LearnItem; result: Result; dueOn: string | null; misses: number }
 type Gap = { text: string; answer: string; wrong: string[] }
-type CardWithSlide = Card & { cite: (Card['cite'] & { slide?: Slide | null }) | null }
 
 // A card missed in a session comes back two cards later, until it is recalled (D70). After the
 // third miss it is saved as Not quite and comes back tomorrow, so a session always ends.
@@ -58,10 +57,6 @@ function shuffle<T>(items: T[]): T[] {
  *  without the hints. */
 function wordMeaning(item: LearnItem): components['schemas']['Meaning'] {
   return item.meaning ?? { text: meaning(item.question), part_of_speech: null, other_language: null, other_text: null }
-}
-
-function slideLabel(document: string | null | undefined, page: number | null | undefined): string | null {
-  return document && page ? `${document} · slide ${page}` : null
 }
 
 /** The answer with its key terms marked, unless it holds math (marks would break KaTeX). */
@@ -354,7 +349,7 @@ function StopSession({
       }))
     }
     if (stop.cards.length) {
-      return (stop.cards as unknown as CardWithSlide[]).map((c, i) => ({
+      return (stop.cards as unknown as Card[]).map((c, i) => ({
         key: String(i),
         slide: c.cite?.slide ?? null,
         label: slideLabel(c.cite?.document_title, c.cite?.page),

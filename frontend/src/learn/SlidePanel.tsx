@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Lock, Maximize2, ZoomIn } from 'lucide-react'
-import { useSlideImage } from './slides'
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Lock, Maximize2, Undo2, ZoomIn } from 'lucide-react'
+import { pageUrl, preloadSlides, useSlideImage } from './slides'
 import type { Slide, SlideMode } from './slides'
 
 // Page shapes already seen, so a slide shown again opens at its own shape straight away.
@@ -49,8 +49,24 @@ export function SlidePanel({
   /** e.g. "Lecture 8 slides, part I · slide 92". */
   label: string | null
 }) {
-  const src = useSlideImage(mode === 'hidden' ? undefined : slide?.url)
-  const highlight = mode === 'quote' || mode === 'answer'
+  // Stepping to the pages around the cited one (D92). The choice belongs to this slide and mode:
+  // a new card, or the slide opening on the answer after a recall, starts on the cited page again.
+  const cited = slide?.page ?? null
+  const pages = slide?.pages ?? null
+  const [browse, setBrowse] = useState<{ url: string; mode: SlideMode; page: number } | null>(null)
+  const page = browse && slide && browse.url === slide.url && browse.mode === mode ? browse.page : cited
+  const onCited = page === cited
+  const canStep = Boolean(slide && cited && pages && mode !== 'hidden')
+  const step = (to: number) => slide && setBrowse({ url: slide.url, mode, page: to })
+  const shownUrl = slide && page && !onCited ? pageUrl(slide, page) : slide?.url
+  const src = useSlideImage(mode === 'hidden' ? undefined : shownUrl)
+  // The pages either side load ahead, so stepping is instant.
+  useEffect(() => {
+    if (!slide || !page || !pages || mode === 'hidden') return
+    preloadSlides([page - 1, page + 1].filter((p) => p >= 1 && p <= pages).map((p) => ({ url: pageUrl(slide, p), boxes: [] })))
+  }, [slide, page, pages, mode])
+  // Quote marks belong to the cited page only.
+  const highlight = (mode === 'quote' || mode === 'answer') && onCited
   // Width ÷ height of the page, read when the image loads: a portrait page (a quiz handout) fits the
   // height, a landscape slide fits the width, and the frame always matches the page so quote boxes,
   // which are fractions of the page, land on the right lines.
@@ -86,8 +102,10 @@ export function SlidePanel({
       aria-live="polite"
       className="rounded-2xl border border-[var(--sl-border)] bg-[var(--sl-surface)] p-3 space-y-2.5 lg:sticky lg:top-4"
     >
-      <div className="flex items-center justify-between gap-3 px-1 text-xs font-medium">
-        <span className="text-[var(--sl-ink-secondary)] truncate">{label ?? 'No slide for this card'}</span>
+      <div className="flex min-h-6 items-center justify-between gap-3 px-1 text-xs font-medium">
+        <span className="text-[var(--sl-ink-secondary)] truncate">
+          {label && !onCited && page ? label.replace(/slide \d+$/, `slide ${page}`) : (label ?? 'No slide for this card')}
+        </span>
         <span className="flex shrink-0 items-center gap-2">
           {canZoom && (
             <button
@@ -99,7 +117,7 @@ export function SlidePanel({
               {zoomed ? 'Whole page' : 'Close-up'}
             </button>
           )}
-          {slide && state}
+          {slide && (onCited || mode === 'hidden') && state}
         </span>
       </div>
       {mode === 'hidden' ? (
@@ -171,6 +189,41 @@ export function SlidePanel({
                 />
               ))}
           </div>
+          {canStep && page && pages && (
+            <nav aria-label="Slide pages" className="mt-2 flex items-center justify-between gap-2 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => step(page - 1)}
+                disabled={page <= 1}
+                aria-label="Previous slide"
+                className="inline-flex size-9 items-center justify-center rounded-full text-[var(--sl-ink-secondary)] hover:bg-[var(--sl-surface-subtle)] hover:text-[var(--sl-ink)] disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                <ChevronLeft className="size-5" aria-hidden />
+              </button>
+              <span className="flex items-center gap-2 text-[var(--sl-ink-muted)] tabular-nums">
+                Slide {page} of {pages}
+                {!onCited && (
+                  <button
+                    type="button"
+                    onClick={() => setBrowse(null)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--sl-accent-soft)] px-2.5 py-1 text-[var(--sl-accent-ink)] hover:brightness-95"
+                  >
+                    <Undo2 className="size-3.5" aria-hidden />
+                    Back to slide {cited}
+                  </button>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => step(page + 1)}
+                disabled={page >= pages}
+                aria-label="Next slide"
+                className="inline-flex size-9 items-center justify-center rounded-full text-[var(--sl-ink-secondary)] hover:bg-[var(--sl-surface-subtle)] hover:text-[var(--sl-ink)] disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                <ChevronRight className="size-5" aria-hidden />
+              </button>
+            </nav>
+          )}
         </div>
       ) : (
         <div className="grid place-items-center rounded-xl border border-dashed border-[var(--sl-border)] p-6 text-sm text-[var(--sl-ink-muted)] h-28 lg:h-auto lg:aspect-[16/9]">

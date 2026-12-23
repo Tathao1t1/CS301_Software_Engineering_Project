@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.users import get_or_create_user
 from app.modules import courses, pool, review
 from app.modules.courses.seed import seed_courses
-from app.modules.pool.clustering import cluster, similar
+from app.modules.pool.clustering import cluster, content_words, similar
 from tests.joining import join
 
 FSM = "Finite State Machines"
@@ -65,6 +65,35 @@ def test_same_question_in_other_words_is_grouped() -> None:
         "What does the output of a Moore machine depend on?",
         "What does the output of a Mealy machine depend on?",
     )
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "grouped"),
+    [
+        # 3 of 4 content words shared: exactly the 75% limit (D79).
+        ("latch stores bit", "latch stores bit asynchronously", True),
+        # 5 of 7 shared: 71%, just below it.
+        ("clocked latch stores input bit today", "clocked latch stores input bit forever", False),
+    ],
+)
+def test_questions_are_similar_from_75_percent_shared_words(a: str, b: str, grouped: bool) -> None:
+    assert similar(a, b) is grouped
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "grouped"),
+    [
+        ("What is a latch?", "Define latch", False),  # one content word each: too short to judge
+        ("What is a clocked latch?", "Define clocked latch", True),  # two each: enough
+    ],
+)
+def test_similarity_needs_two_content_words(a: str, b: str, grouped: bool) -> None:
+    assert similar(a, b) is grouped
+
+
+@pytest.mark.parametrize(("word", "stem"), [("bus", "bus"), ("bits", "bit"), ("class", "class")])
+def test_plural_s_is_dropped_only_from_words_over_three_letters(word: str, stem: str) -> None:
+    assert content_words(word) == {stem}
 
 
 def test_grouping_is_transitive_and_similar_only_within_a_topic() -> None:

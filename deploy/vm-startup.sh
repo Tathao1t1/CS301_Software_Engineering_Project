@@ -8,13 +8,15 @@
 #   sl-image   the image to run
 #   sl-env     the app's environment file (DATABASE_URL, GEMINI_API_KEY, ...)
 #   sl-db-ca   Cloud SQL's server certificate, so the database connection is verified
+# The rendered slide pages (D71) live in $DIR/slides, copied there by deploy/push_slides.sh, and
+# are shown only while sl-env sets SHOW_SLIDES=true.
 set -euo pipefail
 
 MD=http://metadata.google.internal/computeMetadata/v1/instance/attributes
 get() { curl -sf -H 'Metadata-Flavor: Google' "$MD/$1"; }
 
 DIR=/var/lib/snowlearning
-mkdir -p "$DIR/caddy-data" "$DIR/caddy-config" "$DIR/certs"
+mkdir -p "$DIR/caddy-data" "$DIR/caddy-config" "$DIR/certs" "$DIR/slides"
 export HOME=$DIR   # docker-credential-gcr writes its config here; /root is read-only on COS
 
 HOST=$(get sl-host)
@@ -37,6 +39,7 @@ docker rm -f app caddy >/dev/null 2>&1 || true
 docker run -d --name app --network sl --restart=always \
   --env-file "$DIR/app.env" -e PORT=8080 \
   -v "$DIR/certs:/certs:ro" \
+  -v "$DIR/slides:/slides:ro" \
   --log-driver=gcplogs \
   "$IMAGE"
 

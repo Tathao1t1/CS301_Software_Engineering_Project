@@ -353,5 +353,41 @@ def test_learn_plan_leaves_slides_out_when_switched_off(
         "url": "/api/slides/CS203/.pages/lecture/3.jpg",
         "boxes": [],
         "terms": [],
+        "page": 3,
+        "pages": None,
     }
     assert session.scalars(select(LearnerItem)).first() is not None
+
+
+def test_a_fully_rendered_document_gives_its_page_count(
+    client: TestClient, session: Session, rendered: Path
+) -> None:
+    pages = rendered / "CS203" / ".pages" / "lecture"
+    for number in (1, 2, 4):
+        (pages / f"{number}.jpg").write_bytes(b"\xff\xd8 jpeg")
+    seed_courses(session)
+    topic_id = _fsm_topic(session)
+    courses.add_slide_items(session, topic_id, [_slide_item("On page 3?", 3)])
+    client.post(f"/api/topics/{topic_id}/start")
+
+    [item] = client.get(f"/api/topics/{topic_id}/learn").json()["stops"][0]["items"]
+    assert (item["slide"]["page"], item["slide"]["pages"]) == (3, 4)
+
+    (pages / "2.jpg").unlink()  # only some pages rendered: no stepping through
+    [item] = client.get(f"/api/topics/{topic_id}/learn").json()["stops"][0]["items"]
+    assert item["slide"]["pages"] is None
+
+
+def test_render_document_renders_every_page(tmp_path: Path) -> None:
+    import pymupdf
+
+    from app.modules.generator.slides import render_document
+
+    (tmp_path / "C").mkdir()
+    with pymupdf.open() as document:
+        for _ in range(3):
+            document.new_page()
+        document.save(tmp_path / "C" / "deck.pdf")
+
+    assert render_document(tmp_path, "C", "deck.pdf") == 3
+    assert sorted(p.name for p in (tmp_path / "C" / ".pages" / "deck").iterdir()) == ["1.jpg", "2.jpg", "3.jpg"]

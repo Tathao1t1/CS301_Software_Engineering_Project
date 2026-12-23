@@ -121,3 +121,45 @@ def test_the_library_counts_courses_questions_lists_and_words_without_sign_in(cl
     assert body["words"] >= 3
     assert body["university_courses"] >= 1
     assert set(body) == {"university_courses", "course_questions", "word_lists", "words"}
+
+
+def test_leaving_hides_the_course_and_rejoining_brings_progress_back(client: TestClient, session: Session) -> None:
+    course = join(client, "CS203")
+    general_review = next(t["id"] for t in course["topics"] if t["name"] == courses.GENERAL_REVIEW)
+    item = client.post("/api/items", json={"question": "Q?", "answer": "A", "topic_id": general_review}).json()
+    attempt = client.post("/api/reviews", json={"item_id": item["id"], "answer": "A"}).json()
+    assert client.post(f"/api/reviews/{attempt['review_id']}/outcome", json={"result": "good"}).status_code == 200
+    assert client.put(f"/api/pool/{course['id']}/sharing", json={"sharing": True}).status_code == 204
+
+    assert client.post(f"/api/courses/{course['id']}/leave").status_code == 204
+
+    assert client.get("/api/courses").json() == []
+    assert client.get("/api/items").json() == []
+    assert client.get("/api/reviews/upcoming").json() == []
+    assert client.get("/api/pool/sharing").json()["course_ids"] == []
+    assert session.scalars(select(CourseMember.student_id)).one() is None
+    assert client.post(f"/api/courses/{course['id']}/leave").status_code == 404
+
+    again = _join(client, course="CS203", student_id="2400009")
+
+    assert again.json()["already_joined"] is False
+    assert [i["id"] for i in client.get("/api/items").json()] == [item["id"]]
+    assert sum(day["count"] for day in client.get("/api/reviews/upcoming").json()) == 1
+    assert session.scalars(select(CourseMember.student_id)).one() == "2400009"
+
+
+def test_a_course_not_joined_cannot_be_left(client: TestClient, session: Session) -> None:
+    topic = courses.find_topic(session, university_code="FUV", course_code="CS301", topic_name="Models")
+    course_id = session.scalar(select(Topic.course_id).where(Topic.id == topic))
+    assert client.post(f"/api/courses/{course_id}/leave").status_code == 404
+
+
+def test_a_word_list_can_be_left_and_joined_again_in_another_language(client: TestClient) -> None:
+    listed = client.get("/api/courses/public").json()
+    hskt = next(c for c in listed if c["course_code"] == "HSKT")
+    assert client.post(f"/api/courses/{hskt['id']}/join").status_code == 200
+
+    assert client.post(f"/api/courses/{hskt['id']}/leave").status_code == 204
+
+    assert next(c for c in client.get("/api/courses/public").json() if c["id"] == hskt["id"])["joined"] is False
+    assert client.get("/api/courses").json() == []

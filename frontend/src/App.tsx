@@ -254,6 +254,8 @@ function Workspace({ user, theme, onToggleTheme }: { user: User; theme: Theme; o
           <ReviewPage
             key={`review-${practice.run}`}
             due={data.due}
+            upcoming={data.upcoming}
+            levels={data.levels}
             items={data.items}
             courses={data.courses}
             onChanged={refresh}
@@ -270,6 +272,10 @@ function Workspace({ user, theme, onToggleTheme }: { user: User; theme: Theme; o
             openJoin={openJoin}
             initialCourseId={courseFocus}
             onJoined={joined}
+            onLeft={(course) => {
+              refresh()
+              showToast(`You left ${course.course_code}. Join again any time to pick up where you left off.`, 'success')
+            }}
             onLanguageChanged={(message) => {
               refresh()
               showToast(message, 'success')

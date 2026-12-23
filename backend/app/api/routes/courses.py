@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import CurrentUser, DbSession
 from app.api.examples import Example, Meaning
 from app.config import settings
-from app.modules import courses, review
+from app.modules import courses, pool, review
 
 # Rendered pages live in this folder of each course's slides (D71); nothing else is served.
 PAGES_DIR_NAME = ".pages"
@@ -177,6 +177,18 @@ def set_course_language(
     return Course.model_validate(course)
 
 
+@router.post("/courses/{course_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+def leave_course(course_id: uuid.UUID, session: DbSession, user: CurrentUser) -> None:
+    """Leave a joined course (D90): it disappears from Courses, Home, Review and My questions,
+    and the learner stops sharing its questions in the pool. Progress is kept for rejoining."""
+    try:
+        courses.leave_course(session, user.id, course_id)
+    except courses.CourseNotJoined:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You have not joined this course.") from None
+    pool.stop_sharing(session, user.id, course_id)
+    session.commit()
+
+
 class TopicStarted(BaseModel):
     added: int
 
@@ -270,7 +282,11 @@ def get_journey(topic_id: uuid.UUID, session: DbSession, user: CurrentUser) -> J
         journey = courses.get_journey(session, user.id, topic_id)
     except courses.JourneyNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No journey for this topic yet.") from None
-    return Journey.model_validate(journey)
+    result = Journey.model_validate(journey)
+    # The Study page shows each card's slide beside it (D91), as learn sessions do (D71).
+    for stop in result.stops:
+        stop.cards = _cards_with_slides(stop.cards)
+    return result
 
 
 @router.put("/topics/{topic_id}/journey/progress", status_code=status.HTTP_204_NO_CONTENT)
@@ -341,16 +357,39 @@ class LearnPlan(BaseModel):
 SLIDE_URL = "/api/slides/"
 
 
+def _page_count(folder: Path) -> int | None:
+    """How many pages a rendered document has, when all of them are rendered (pages 1..n, by
+    the generator's `pages` command); None when only the cited pages are, so the app offers no
+    stepping through it."""
+    numbers = {int(p.stem) for p in folder.glob("*.jpg") if p.stem.isdigit()}
+    return len(numbers) if numbers and numbers == set(range(1, len(numbers) + 1)) else None
+
+
 def _shown_slide(slide: dict[str, Any] | None) -> dict[str, Any] | None:
     """A rendered slide as the app fetches it, or nothing when slides are not shown (D71)."""
     if not slide or not settings.show_slides:
         return None
+    image = Path(slide["image"])
     return {
         "url": SLIDE_URL + quote(slide["image"]),
         "boxes": slide.get("boxes", []),
         # The key terms inside the quote (D85), marked more strongly than the sentence.
         "terms": slide.get("terms", []),
+        # The page and the document's page count, so the learner can step to the pages around
+        # it (D92); pages is None until every page of the document is rendered.
+        "page": int(image.stem) if image.stem.isdigit() else None,
+        "pages": _page_count(Path(settings.slides_dir) / image.parent),
     }
+
+
+def _cards_with_slides(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Journey cards whose cite also carries the slide as the app fetches it (D71, D91)."""
+    return [
+        {**card, "cite": {**card["cite"], "slide": _shown_slide(card["cite"])}}
+        if card.get("cite") and card["cite"].get("image")
+        else card
+        for card in cards
+    ]
 
 
 @router.get("/topics/{topic_id}/learn")
@@ -364,12 +403,7 @@ def learn_topic(topic_id: uuid.UUID, session: DbSession, user: CurrentUser) -> L
     for stop in result.stops:
         for item in stop.items:
             item.slide = _shown_slide(item.slide)
-        stop.cards = [
-            {**card, "cite": {**card["cite"], "slide": _shown_slide(card["cite"])}}
-            if card.get("cite") and card["cite"].get("image")
-            else card
-            for card in stop.cards
-        ]
+        stop.cards = _cards_with_slides(stop.cards)
     return result
 
 

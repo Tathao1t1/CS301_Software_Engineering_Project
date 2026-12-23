@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.modules import courses
 from app.modules.courses.seed import seed_courses
 from app.modules.generator import journey
@@ -327,3 +328,37 @@ def test_progress_is_each_learners_own(client: TestClient, session: Session, pla
     mine = client.get(f"/api/topics/{planning}/journey").json()
 
     assert (mine["completed_stops"], mine["current_stop"]) == ([], 0)
+
+
+def test_journey_cards_carry_their_slide_while_slides_are_shown(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_courses(session)
+    topic_id = courses.find_topic(
+        session, university_code="FUV", course_code="CS301", topic_name="Project Planning"
+    )
+    cite = {
+        "document_title": "Lecture 2",
+        "page": 4,
+        "quote": "Plan.",
+        "image": "CS301/.pages/l2/4.jpg",
+        "boxes": [[0.1, 0.2, 0.5, 0.3]],
+    }
+    cards = [{"kind": "concept", "text": "C", "cite": cite}, {"kind": "analogy", "text": "A", "cite": None}]
+    content = {**CONTENT, "stops": [{"question": "Q?", "title": "S", "cards": cards}]}
+    courses.save_journey(session, topic_id, content, model="m", generated_at=datetime.now(UTC))
+
+    monkeypatch.setattr(settings, "show_slides", False)
+    shown = client.get(f"/api/topics/{topic_id}/journey").json()["stops"][0]["cards"]
+    assert shown[0]["cite"]["slide"] is None
+
+    monkeypatch.setattr(settings, "show_slides", True)
+    shown = client.get(f"/api/topics/{topic_id}/journey").json()["stops"][0]["cards"]
+    assert shown[0]["cite"]["slide"] == {
+        "url": "/api/slides/CS301/.pages/l2/4.jpg",
+        "boxes": [[0.1, 0.2, 0.5, 0.3]],
+        "terms": [],
+        "page": 4,
+        "pages": None,
+    }
+    assert shown[1]["cite"] is None

@@ -9,6 +9,8 @@
     python -m app.modules.generator journey-recheck CS203    # re-check reviewed journey files; no Gemini
     python -m app.modules.generator journey-load CS203       # journeys, minus flagged cards -> database
 
+    python -m app.modules.generator pages CS203              # render every page, to step through beside a card (D92)
+
 Generate writes files only; read them, delete any item you do not want, then load.
 """
 
@@ -121,13 +123,25 @@ def _journey_load(manifest, topics, slides_dir: Path) -> None:
         session.commit()
 
 
+def _pages(manifest, topics, slides_dir: Path) -> None:
+    from app.modules.generator.slides import render_document
+
+    files = dict.fromkeys(d.file for _, topic in topics for d in topic.documents)
+    total = 0
+    for file in files:
+        count = render_document(slides_dir, manifest.folder, file)
+        total += count
+        print(f"{count:4d} pages  {file}")
+    print(f"{total} pages in {len(files)} documents")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.modules.generator")
     parser.add_argument(
         "command",
         choices=[
             "extract", "generate", "recheck", "load",
-            "journey", "journey-recheck", "journey-load",
+            "journey", "journey-recheck", "journey-load", "pages",
         ],
     )
     parser.add_argument("course", choices=sorted(MANIFESTS))
@@ -152,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
             return _journey(manifest, topics, slides_dir)
         elif args.command == "journey-recheck":
             _journey_recheck(manifest, topics, slides_dir)
+        elif args.command == "pages":
+            _pages(manifest, topics, slides_dir)
         else:
             _journey_load(manifest, topics, slides_dir)
     except NotApprovedForGemini:

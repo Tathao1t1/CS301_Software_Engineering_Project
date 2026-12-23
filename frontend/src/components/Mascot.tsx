@@ -1,8 +1,45 @@
+/** One clover leaf: a heart with its point at the origin and its lobes pointing up. */
+const LEAF = 'M0 0 C-9 -7 -12 -12 -9 -16 C-6 -20 -1 -19 0 -14 C1 -19 6 -20 9 -16 C12 -12 9 -7 0 0 Z'
+/** The clover's stem, from its centre: the string is tied at its end. */
+const STEM = { dx: 2, dy: 22 }
+/** Where the balloon strings are tied: the bobble on the hat. */
+const KNOT = { x: 120, y: 14 }
+/** Four-leaf clover balloons above the head: centre (x, y), size, sway delay in seconds. */
+const BALLOONS: [number, number, number, number][] = [
+  [90, -34, 1.45, 0],
+  [152, -44, 1.65, 1.1],
+  [120, -70, 1.25, 2.2],
+]
+
 /** SnowLearning's mascot, an original drawing: a round snow creature in a scarf, reading. Decorative only. */
 export function Mascot({ className = '' }: { className?: string }) {
-  const ink = 'var(--sl-ink)'
+  // A fixed dark outline in both themes: the page's text colour turns near-white in dark mode and
+  // the white body would lose its edge.
+  const ink = '#0f233d'
   return (
-    <svg viewBox="0 0 240 230" className={className} aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 240 230" className={className} aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round" overflow="visible">
+      {/* four-leaf clover balloons tied to the hat's bobble by thin strings, swaying (still for
+          reduced motion) */}
+      {BALLOONS.map(([x, y, size, delay], i) => {
+        const s = size * 0.72
+        const tipX = x + STEM.dx * s
+        const tip = y + STEM.dy * s
+        const bend = (x - KNOT.x) * 0.35
+        return (
+          <g key={i} className="sl-balloon" style={{ animationDelay: `${-delay}s` }}>
+            <path d={`M${KNOT.x} ${KNOT.y} Q${KNOT.x + bend} ${(KNOT.y + tip) / 2} ${tipX} ${tip}`} stroke="var(--sl-ink-muted)" strokeWidth="1.5" />
+            <g transform={`translate(${x} ${y}) scale(${s})`}>
+              <path d={`M0 0 Q${STEM.dx + 4} ${STEM.dy / 2} ${STEM.dx} ${STEM.dy}`} stroke="#3c7f3a" strokeWidth={3} />
+              {[45, 135, 225, 315].map((angle) => (
+                <path key={angle} d={LEAF} transform={`rotate(${angle})`} fill="#5fb85a" stroke={ink} strokeWidth={1.6 / s} />
+              ))}
+              <circle r="2.5" fill="#3c7f3a" />
+              {/* the balloon's shine */}
+              <ellipse cx="-9" cy="-11" rx="3" ry="1.8" fill="#ffffff" opacity="0.7" transform="rotate(-45 -9 -11)" />
+            </g>
+          </g>
+        )
+      })}
       {/* drifting snowflakes */}
       <g stroke="var(--sl-accent-ink)" strokeWidth="2" opacity="0.55">
         <path d="M30 40v14M23 47h14M25 42l10 10M35 42l-10 10" />

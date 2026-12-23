@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, ChevronRight, Flag, Lightbulb, MapPin, Play, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Flag, Lightbulb, MapPin, PanelRightClose, PanelRightOpen, Play, Presentation, Sparkles } from 'lucide-react'
 import { MermaidDiagram } from './MermaidDiagram'
 import { api } from '../api/client'
 import type { components } from '../api/schema'
 import type { NextStep } from '../lib/courses'
 import { MathText } from '../components/MathText'
 import { btnPrimary, btnSecondary, card } from '../components/ui'
+import { SlidePanel } from '../learn/SlidePanel'
+import { preloadSlides, slideLabel } from '../learn/slides'
+import type { Slide } from '../learn/slides'
 
 type Journey = components['schemas']['Journey']
 type StudyItem = components['schemas']['StudyItem']
 
 // Card fields depend on the kind (see backend app/modules/generator/journey.py).
-export type Cite = { document_title: string | null; page: number; quote: string } | null
+// `slide` is the rendered page with the quote's boxes, sent while slides are shown (D71, D91).
+export type Cite = { document_title: string | null; page: number; quote: string; slide?: Slide | null } | null
 export type Card = {
   kind: 'concept' | 'formula' | 'example' | 'think' | 'compare' | 'analogy' | 'steps' | 'table' | 'diagram'
   heading?: string
@@ -277,21 +281,51 @@ function StopView({
   const [shown, setShown] = useState(1)
   const lastShown = useRef<HTMLDivElement>(null)
   const allShown = shown >= cards.length
+  // The professor's slide beside the cards (D91): it follows the newest card that cites a page
+  // (a card beyond the slides leaves the last page up), or the card whose source the learner
+  // picks. Open by default on a laptop, behind a button on a phone.
+  const hasSlides = cards.some((c) => c.cite?.slide)
+  const [active, setActive] = useState(() => Math.max(0, cards.findIndex((c) => c.cite?.slide)))
+  const [slidesOpen, setSlidesOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const activeCite = cards[active]?.cite
+  const showSlides = hasSlides && slidesOpen
 
   useEffect(() => {
     if (shown > 1) lastShown.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [shown])
 
+  useEffect(() => {
+    if (hasSlides) preloadSlides(cards.map((c) => c.cite?.slide))
+  }, [cards, hasSlides])
+
+  function showSlideOf(i: number) {
+    setActive(i)
+    setSlidesOpen(true)
+  }
+
   return (
-    <div className="space-y-6 max-w-4xl sm:text-lg">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Journey map</span>
-      </button>
+    <div className={`space-y-6 sm:text-lg ${hasSlides ? 'max-w-6xl' : 'max-w-4xl'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[var(--sl-ink-secondary)] hover:text-[var(--sl-ink)]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Journey map</span>
+        </button>
+        {hasSlides && (
+          <button
+            type="button"
+            onClick={() => setSlidesOpen((open) => !open)}
+            aria-pressed={slidesOpen}
+            className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full px-3 text-sm font-medium text-[var(--sl-ink-secondary)] hover:bg-[var(--sl-surface-subtle)] hover:text-[var(--sl-ink)]"
+          >
+            {slidesOpen ? <PanelRightClose className="w-4 h-4" aria-hidden /> : <PanelRightOpen className="w-4 h-4" aria-hidden />}
+            <span>{slidesOpen ? 'Hide slides' : 'Show slides'}</span>
+          </button>
+        )}
+      </div>
       <div>
         <p className="text-sm font-medium text-[var(--sl-accent-ink)] inline-flex items-center gap-1.5">
           <MapPin className="w-4 h-4" />
@@ -307,12 +341,33 @@ function StopView({
         )}
       </div>
 
-      <div className="space-y-3">
-        {cards.slice(0, shown).map((c, i) => (
-          <div key={i} ref={i === shown - 1 ? lastShown : undefined} className="animate-[fadeIn_0.25s_ease-out]">
-            <JourneyCard card={c} />
+      <div className={showSlides ? 'flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-5' : ''}>
+        {showSlides && (
+          <div className="lg:order-2 lg:sticky lg:top-4">
+            <SlidePanel
+              slide={activeCite?.slide ?? null}
+              mode="quote"
+              label={slideLabel(activeCite?.document_title, activeCite?.page)}
+            />
           </div>
-        ))}
+        )}
+        <div className="space-y-3">
+          {cards.slice(0, shown).map((c, i) => (
+            <div
+              key={i}
+              ref={i === shown - 1 ? lastShown : undefined}
+              className={`animate-[fadeIn_0.25s_ease-out] rounded-2xl transition-shadow ${
+                showSlides && i === active && shown > 1 ? 'ring-2 ring-[var(--sl-accent)] ring-offset-2 ring-offset-[var(--sl-canvas)]' : ''
+              }`}
+            >
+              <JourneyCard
+                card={c}
+                slideShown={showSlides && i === active}
+                onShowSlide={c.cite?.slide ? () => showSlideOf(i) : undefined}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="flex items-center gap-3">
@@ -324,7 +379,10 @@ function StopView({
         ) : (
           <button
             type="button"
-            onClick={() => setShown((n) => n + 1)}
+            onClick={() => {
+              if (cards[shown]?.cite?.slide) setActive(shown)
+              setShown((n) => n + 1)
+            }}
             className={`${btnPrimary} inline-flex items-center gap-1.5`}
           >
             <span>Continue</span>
@@ -354,7 +412,35 @@ const KIND_LABEL: Record<Card['kind'], string> = {
 // Kinds that may go beyond the slides (D64, D66): labelled when they cite no page.
 const EXTRA_KINDS: Card['kind'][] = ['analogy', 'example', 'table', 'diagram']
 
-function CiteLine({ cite, extra }: { cite: Cite; extra: boolean }) {
+function CiteLine({
+  cite,
+  extra,
+  slideShown,
+  onShowSlide,
+}: {
+  cite: Cite
+  extra: boolean
+  slideShown?: boolean
+  onShowSlide?: () => void
+}) {
+  if (cite?.document_title && onShowSlide) {
+    return (
+      <button
+        type="button"
+        onClick={onShowSlide}
+        aria-pressed={slideShown}
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 -ml-2.5 text-xs font-medium ${
+          slideShown
+            ? 'bg-[var(--sl-accent-soft)] text-[var(--sl-accent-ink)]'
+            : 'text-[var(--sl-ink-muted)] hover:bg-[var(--sl-surface-subtle)] hover:text-[var(--sl-ink)]'
+        }`}
+      >
+        <Presentation className="w-3.5 h-3.5" aria-hidden />
+        {cite.document_title} · slide {cite.page}
+        {!slideShown && <span className="sr-only">: show this slide</span>}
+      </button>
+    )
+  }
   if (cite?.document_title) {
     return (
       <p className="text-xs text-[var(--sl-ink-muted)]">
@@ -378,7 +464,17 @@ function Bullets({ points }: { points?: string[] }) {
   )
 }
 
-export function JourneyCard({ card: c }: { card: Card }) {
+export function JourneyCard({
+  card: c,
+  slideShown,
+  onShowSlide,
+}: {
+  card: Card
+  /** This card's slide is the one open beside it (D91). */
+  slideShown?: boolean
+  /** Open this card's slide; absent where no slide is shown, as in learn sessions. */
+  onShowSlide?: () => void
+}) {
   const [revealed, setRevealed] = useState(false)
   const extra = EXTRA_KINDS.includes(c.kind)
   const tone =
@@ -547,7 +643,7 @@ export function JourneyCard({ card: c }: { card: Card }) {
         </div>
       )}
 
-      <CiteLine cite={c.cite} extra={extra} />
+      <CiteLine cite={c.cite} extra={extra} slideShown={slideShown} onShowSlide={onShowSlide} />
     </section>
   )
 }

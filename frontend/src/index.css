@@ -67,16 +67,16 @@
   --sl-level-5: #006e69;
   --sl-level-6: #00524e;
   --sl-shadow: 0 14px 32px -18px rgba(43, 94, 152, 0.35);
-  /* Side rail: a dark navy bar with gold icons and white labels; the current page is a white
-     tile with navy icon and label. */
-  --sl-rail-bg: #0b1a5c;
-  --sl-rail-hover: rgba(255, 255, 255, 0.08);
-  --sl-rail-icon: #f5b335;
-  --sl-rail-text: #ffffff;
+  /* Side rail: a light blue bar, a shade deeper than the canvas, with blue icons and navy
+     labels; the current page is a white tile with navy icon and label. */
+  --sl-rail-bg: #cfe3fa;
+  --sl-rail-hover: rgba(15, 35, 61, 0.06);
+  --sl-rail-icon: #1f5fa8;
+  --sl-rail-text: #0f233d;
   --sl-rail-active-bg: #ffffff;
-  --sl-rail-active-ink: #0b1a5c;
-  --sl-rail-badge-bg: #ffffff;
-  --sl-rail-badge-ink: #0b1a5c;
+  --sl-rail-active-ink: #0f233d;
+  --sl-rail-badge-bg: #0f233d;
+  --sl-rail-badge-ink: #ffffff;
 }
 
 .dark {
@@ -118,14 +118,16 @@
   --sl-level-5: #6ad6cf;
   --sl-level-6: #a8eee8;
   --sl-shadow: 0 14px 32px -18px rgba(0, 0, 0, 0.7);
-  --sl-rail-bg: #08122f;
-  --sl-rail-hover: rgba(255, 255, 255, 0.07);
-  --sl-rail-icon: #f5b335;
-  --sl-rail-text: #eef4fc;
-  --sl-rail-active-bg: #eef4fc;
-  --sl-rail-active-ink: #08122f;
-  --sl-rail-badge-bg: #ffffff;
-  --sl-rail-badge-ink: #08122f;
+  /* Dark rail: the card surface, a shade lighter than the canvas, with the light blue accent for
+     icons; the current page is a soft blue tile rather than a bright white one. */
+  --sl-rail-bg: #132035;
+  --sl-rail-hover: rgba(147, 197, 253, 0.08);
+  --sl-rail-icon: #93c5fd;
+  --sl-rail-text: #c9d8ec;
+  --sl-rail-active-bg: #23406a;
+  --sl-rail-active-ink: #eef4fc;
+  --sl-rail-badge-bg: #93c5fd;
+  --sl-rail-badge-ink: #0c1524;
 }
 
 /* Fluid scale: the root size grows with the window (15px on a phone, about 16px on a laptop,
@@ -217,4 +219,79 @@ h4,
   .sl-keypulse {
     animation: none;
   }
+}
+
+/* The review grove's floating trees sway and bob; still for reduced motion. */
+@keyframes sl-sway {
+  0%, 100% { translate: 0 0; rotate: -2deg; }
+  50% { translate: 0 -6px; rotate: 2deg; }
+}
+.sl-sway {
+  animation: sl-sway 4.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-sway { animation: none; }
+}
+
+/* The review grove's sky, ground and soil change with the season (review/treeKind.ts). */
+.grove-winter { --sl-grove-sky: #dcebfb; --sl-grove-ground: #ffffff; --sl-grove-soil: #c9b8a6; }
+.grove-spring { --sl-grove-sky: #e3f0fb; --sl-grove-ground: #d8ecc4; --sl-grove-soil: #b99f84; }
+.grove-summer { --sl-grove-sky: #cfe6fb; --sl-grove-ground: #bfe0a0; --sl-grove-soil: #a98a6c; }
+.grove-autumn { --sl-grove-sky: #e6edf5; --sl-grove-ground: #e8d6ac; --sl-grove-soil: #a58363; }
+.dark .grove-winter { --sl-grove-sky: #172a47; --sl-grove-ground: #2a3d5c; --sl-grove-soil: #4d4038; }
+.dark .grove-spring { --sl-grove-sky: #1a2c40; --sl-grove-ground: #2b4232; --sl-grove-soil: #5a4636; }
+.dark .grove-summer { --sl-grove-sky: #15304a; --sl-grove-ground: #2a4a2e; --sl-grove-soil: #5a4636; }
+.dark .grove-autumn { --sl-grove-sky: #1c2a3c; --sl-grove-ground: #4a3d2a; --sl-grove-soil: #5a4636; }
+/* Roots in the ground: the trunk's brown, lighter on dark ground so they still show. */
+.dark [class*='grove-'] { --sl-grove-root: #b48a68; }
+
+/* Snow, petals or leaves drifting down through the grove. */
+/* A tree settling back onto its roots: the grove once nothing is due. */
+@keyframes sl-land {
+  from { translate: 0 -34px; }
+  70% { translate: 0 2px; }
+  to { translate: 0 0; }
+}
+.sl-land {
+  animation: sl-land 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-land { animation: none; }
+}
+
+@keyframes sl-twinkle {
+  0%, 100% { opacity: 0; scale: 0.5; }
+  40%, 60% { opacity: 1; scale: 1; }
+}
+.sl-twinkle {
+  animation: sl-twinkle 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-twinkle { animation: none; opacity: 0.85; }
+}
+
+@keyframes sl-fall {
+  0% { translate: 0 -20px; rotate: 0deg; opacity: 0; }
+  10% { opacity: 1; }
+  100% { translate: 24px 300px; rotate: 200deg; opacity: 0; }
+}
+.sl-fall {
+  animation: sl-fall linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-fall { display: none; }
+}
+
+/* Heart balloons tied to the mascot's hat: they sway about the knot on the bobble. */
+@keyframes sl-balloon {
+  0%, 100% { rotate: -5deg; }
+  50% { rotate: 5deg; }
+}
+.sl-balloon {
+  transform-box: view-box;
+  transform-origin: 120px 14px;
+  animation: sl-balloon 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-balloon { animation: none; }
 }

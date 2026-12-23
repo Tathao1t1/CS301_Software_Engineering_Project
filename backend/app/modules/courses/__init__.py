@@ -25,6 +25,7 @@ from app.modules.courses.membership import (
     UnknownUniversity,
     join_course,
     join_public_course,
+    leave_course,
     library_summary,
     public_courses,
 )
@@ -118,6 +119,7 @@ __all__ = [
     "join_course",
     "join_public_course",
     "learn_plan",
+    "leave_course",
     "library_summary",
     "list_courses",
     "list_set_items",
