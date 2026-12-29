@@ -2,9 +2,9 @@
 
 **Remember more. Stress less.** SnowLearning is a revision web app for students at Fulbright University Vietnam. It turns lecture slides into short-answer questions, checks answers on meaning, and brings each question back shortly before you would forget it.
 
-**[Open the app](https://136-85-75-191.sslip.io)** · **[Watch the demo](https://github.com/Tathao1t1/CS301_Software_Engineering_Project/releases/download/demo-video/SnowLearning_demo.mp4)** (3 min 21 s) · [Architecture](docs/design/architecture.md) · [Design decisions](docs/planning/decisions.md)
+**[Open the app](https://136-85-75-191.sslip.io)** · **[Watch the demo](https://drive.google.com/file/d/1WwAFse6Z-l6wA31Zm09mL7Z4ZLewfKfy/view?usp=sharing)** (3 min 21 s) · [Architecture](docs/design/architecture.md) · [Design decisions](docs/planning/decisions.md)
 
-[![Demo video: SnowLearning, a student project at Fulbright University Vietnam](docs/images/demo-poster.jpg)](https://github.com/Tathao1t1/CS301_Software_Engineering_Project/releases/download/demo-video/SnowLearning_demo.mp4)
+[![Demo video: SnowLearning, a student project at Fulbright University Vietnam](docs/images/demo-poster.jpg)](https://drive.google.com/file/d/1WwAFse6Z-l6wA31Zm09mL7Z4ZLewfKfy/view?usp=sharing)
 
 ## What it does
 
